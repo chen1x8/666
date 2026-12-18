@@ -1,0 +1,2803 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>光学望远镜（开普勒 / 伽利略 / 牛顿）与显微镜原理模拟器</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Inter 与 JetBrains Mono 字体 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* 全局主题与滚动条美化 */
+        :root {
+            --bg-deep: #070b14;
+            --bg-card: rgba(15, 23, 42, 0.82);
+            --border-subtle: rgba(148, 163, 184, 0.16);
+        }
+
+        body {
+            font-family: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: radial-gradient(circle at 20% 0%, #101b33 0%, #070b14 55%, #04070d 100%);
+            color: #e2e8f0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .font-mono-math {
+            font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        /* 玻璃拟态卡片 */
+        .glass-panel {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-subtle);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+        }
+
+        /* 光学画布风格 */
+        canvas#opticsCanvas {
+            background: radial-gradient(ellipse at center, #0e172a 0%, #070c16 100%);
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+            user-select: none;
+        }
+
+        /* 自定义滑块样式 */
+        input[type="range"].custom-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(51, 65, 85, 0.85);
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type="range"].custom-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--thumb-color, #38bdf8);
+            border: 2px solid #0f172a;
+            box-shadow: 0 0 10px var(--thumb-glow, rgba(56, 189, 248, 0.6));
+            transition: transform 0.15s ease;
+        }
+
+        input[type="range"].custom-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.18);
+        }
+
+        input[type="range"].custom-slider::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--thumb-color, #38bdf8);
+            border: 2px solid #0f172a;
+            box-shadow: 0 0 10px var(--thumb-glow, rgba(56, 189, 248, 0.6));
+        }
+
+        /* 分数公式排版 */
+        .math-frac {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            vertical-align: middle;
+            margin: 0 3px;
+            line-height: 1.15;
+            font-size: 0.92em;
+        }
+
+        .math-frac .num {
+            border-bottom: 1.5px solid #94a3b8;
+            padding: 0 5px 2px 5px;
+            white-space: nowrap;
+        }
+
+        .math-frac .den {
+            padding: 2px 5px 0 5px;
+            white-space: nowrap;
+        }
+
+        /* 模态按钮激活发光 */
+        .tab-btn {
+            transition: all 0.2s ease;
+        }
+        .tab-btn.active {
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(14, 165, 233, 0.1));
+            border-color: rgba(56, 189, 248, 0.65);
+            color: #e0f2fe;
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.18);
+        }
+        .tab-btn.active-amber {
+            background: linear-gradient(135deg, rgba(251, 191, 36, 0.22), rgba(245, 158, 11, 0.1));
+            border-color: rgba(251, 191, 36, 0.65);
+            color: #fef3c7;
+            box-shadow: 0 0 16px rgba(251, 191, 36, 0.18);
+        }
+        .tab-btn.active-violet {
+            background: linear-gradient(135deg, rgba(167, 139, 250, 0.24), rgba(139, 92, 246, 0.12));
+            border-color: rgba(167, 139, 250, 0.65);
+            color: #ede9fe;
+            box-shadow: 0 0 16px rgba(167, 139, 250, 0.18);
+        }
+        .seg-btn.active {
+            background: rgba(56, 189, 248, 0.2);
+            border-color: rgba(56, 189, 248, 0.7);
+            color: #7dd3fc;
+            font-weight: 600;
+        }
+        .tele-type-btn.active {
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(14, 165, 233, 0.14));
+            border-color: rgba(56, 189, 248, 0.85);
+            color: #e0f2fe;
+            font-weight: 600;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+        }
+        /* 自定义细滚动条 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.5); border-radius: 3px; }
+    </style>
+</head>
+<body class="antialiased">
+    <div class="w-full max-w-[1440px] mx-auto px-3 sm:px-5 py-4 sm:py-6 flex flex-col gap-5">
+        
+        <!-- 顶部标题与模式切换栏 -->
+        <header class="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div class="flex flex-col gap-1">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-400/30 text-sky-300">
+                        <!-- 光学双透镜图标 SVG -->
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                            <path d="M5 4c2.5 4 2.5 12 0 16" />
+                            <path d="M5 4c-2.5 4-2.5 12 0 16" />
+                            <path d="M19 6c2 3 2 9 0 12" stroke="#fbbf24" />
+                            <path d="M19 6c-2 3-2 9 0 12" stroke="#fbbf24" />
+                            <line x1="1" y1="12" x2="23" y2="12" stroke="#94a3b8" stroke-dasharray="2 2" />
+                        </svg>
+                    </span>
+                    <h1 class="text-lg sm:text-2xl font-bold tracking-tight text-slate-100">
+                        光学望远镜与显微镜 <span class="text-sky-400">成像原理模拟器</span>
+                    </h1>
+                    <span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">
+                        开普勒 / 伽利略 / 牛顿 · 推导版
+                    </span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-400">
+                    统一光学元件色标（<span class="text-sky-400 font-medium">物镜 / 主镜</span> / <span class="text-amber-400 font-medium">目镜</span> / <span class="text-rose-400 font-medium">中间像 A′B′</span>），一键切换折射与反射式望远镜并对比显微镜。
+                </p>
+            </div>
+
+            <!-- 模式切换按钮组 -->
+            <div class="flex flex-wrap sm:flex-nowrap gap-2 w-full lg:w-auto" id="modeTabs">
+                <button data-mode="telescope" class="tab-btn active flex-1 lg:flex-none px-4 py-2.5 rounded-xl border border-slate-700/80 bg-slate-900/60 text-sm font-medium text-slate-300 whitespace-nowrap flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>🔭</span><span>光学望远镜</span>
+                </button>
+                <button data-mode="microscope" class="tab-btn flex-1 lg:flex-none px-4 py-2.5 rounded-xl border border-slate-700/80 bg-slate-900/60 text-sm font-medium text-slate-300 whitespace-nowrap flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>🔬</span><span>光学显微镜</span>
+                </button>
+                <button data-mode="compare" class="tab-btn flex-1 lg:flex-none px-4 py-2.5 rounded-xl border border-slate-700/80 bg-slate-900/60 text-sm font-medium text-slate-300 whitespace-nowrap flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>⚖️</span><span>同屏结构对比</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 主体交互区：左侧光学画布 + 右侧参数与推导面板 -->
+        <main class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            
+            <!-- 左侧：光学实验台画布 -->
+            <section class="lg:col-span-8 flex flex-col gap-3">
+                <div class="glass-panel rounded-2xl overflow-hidden flex flex-col">
+                    <!-- 画布顶部图例与交互提示栏 -->
+                    <div class="px-4 py-2.5 border-b border-slate-800/80 bg-slate-900/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-slate-300">
+                            <span class="inline-flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></i>物镜/主镜 (L₁/M₁)</span>
+                            <span class="inline-flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></i>目镜 (L₂)</span>
+                            <span class="inline-flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></i>物体 AB</span>
+                            <span class="inline-flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block"></i>中间像 A′B′</span>
+                            <span class="inline-flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-purple-400 inline-block"></i>虚像 A″B″ / 延长线</span>
+                        </div>
+                        <div id="canvasHint" class="text-[11px] text-sky-300/90 bg-sky-500/10 border border-sky-500/20 px-2.5 py-0.5 rounded-full">
+                            提示：可拖动目镜或入射光倾角实时观察
+                        </div>
+                    </div>
+
+                    <!-- 响应式 Canvas 容器 -->
+                    <div id="canvasWrapper" class="relative w-full h-[380px] sm:h-[460px] lg:h-[510px]">
+                        <canvas id="opticsCanvas"></canvas>
+                        <!-- 浮动物理状态徽章（轻量消息提示） -->
+                        <div id="statusBadge" class="hidden absolute top-3 left-3 max-w-[90%] px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/20 border border-amber-400/40 text-amber-200 backdrop-blur-md pointer-events-none"></div>
+                    </div>
+
+                    <!-- 画布底部图层开关栏 -->
+                    <div class="px-4 py-3 border-t border-slate-800/80 bg-slate-900/50 flex flex-wrap items-center justify-between gap-2.5 text-xs sm:text-[13px]">
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-300 hover:text-white select-none py-1">
+                                <input type="checkbox" id="optRays" checked class="w-4 h-4 rounded accent-sky-400 cursor-pointer">
+                                <span>核心光路</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-300 hover:text-white select-none py-1">
+                                <input type="checkbox" id="optGeometry" checked class="w-4 h-4 rounded accent-amber-400 cursor-pointer">
+                                <span>视角与推导三角形 (θ₀, θ)</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-300 hover:text-white select-none py-1">
+                                <input type="checkbox" id="optFocal" checked class="w-4 h-4 rounded accent-emerald-400 cursor-pointer">
+                                <span>焦点与镜筒标尺</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-300 hover:text-white select-none py-1">
+                                <input type="checkbox" id="optBeam" checked class="w-4 h-4 rounded accent-cyan-400 cursor-pointer">
+                                <span>光束填充 / 出瞳</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-slate-300 hover:text-white select-none py-1">
+                                <input type="checkbox" id="optEye" checked class="w-4 h-4 rounded accent-purple-400 cursor-pointer">
+                                <span>观察人眼</span>
+                            </label>
+                        </div>
+                        <button id="btnResetParams" class="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer flex items-center gap-1.5 shrink-0">
+                            <span>↺</span><span>重置参数</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 同屏对比模式提示卡 -->
+                <div id="compareCallout" class="hidden glass-panel rounded-2xl p-3.5 sm:p-4 border border-violet-400/30 bg-violet-500/10 text-xs sm:text-[13px] text-violet-100 leading-relaxed flex items-start gap-2.5">
+                    <span class="text-base leading-none mt-0.5">💡</span>
+                    <div>
+                        <strong class="text-violet-200">同屏结构对比要点：</strong>
+                        <span class="text-slate-200">折射式望远镜与显微镜右侧<strong>目镜放大区</strong>原理完全相同（均将中间像置于 Fₑ 附近作放大镜观察）；核心区别在左侧物镜：望远镜接收远物平行光 (<span class="font-mono-math text-sky-300">f₀ &gt; fₑ</span>)，显微镜接收近物发散光 (<span class="font-mono-math text-amber-300">f₀ &lt; fₑ</span>)。可切换上方望远镜类型实时对比开普勒 / 伽利略 / 牛顿反射式。</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 右侧：参数调节与公式推导面板 -->
+            <aside class="lg:col-span-4 flex flex-col gap-4">
+                <!-- 1. 光学望远镜参数面板（开普勒 / 伽利略 / 牛顿） -->
+                <div id="panelTelescope" class="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                        <h2 id="telePanelTitle" class="text-sm sm:text-base font-semibold text-sky-300 flex items-center gap-2">
+                            <span>🔭</span><span>开普勒式望远镜参数</span>
+                        </h2>
+                        <span id="teleRatioBadge" class="text-[11px] font-mono-math px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/25">f₀ &gt; fₑ &gt; 0</span>
+                    </div>
+
+                    <!-- 望远镜结构类型选择 -->
+                    <div class="flex flex-col gap-1.5">
+                        <span class="text-xs text-slate-400">望远镜光学结构</span>
+                        <div class="grid grid-cols-3 gap-1.5" id="teleTypeTabs">
+                            <button data-tele-type="kepler" class="tele-type-btn active px-2 py-2 rounded-lg border border-slate-700 bg-slate-900/70 text-[11px] text-slate-300 cursor-pointer leading-tight transition">
+                                开普勒式<br><span class="opacity-70 text-[10px]">凸 + 凸</span>
+                            </button>
+                            <button data-tele-type="galileo" class="tele-type-btn px-2 py-2 rounded-lg border border-slate-700 bg-slate-900/70 text-[11px] text-slate-300 cursor-pointer leading-tight transition">
+                                伽利略式<br><span class="opacity-70 text-[10px]">凸 + 凹</span>
+                            </button>
+                            <button data-tele-type="newton" class="tele-type-btn px-2 py-2 rounded-lg border border-slate-700 bg-slate-900/70 text-[11px] text-slate-300 cursor-pointer leading-tight transition">
+                                牛顿反射式<br><span class="opacity-70 text-[10px]">凹镜 + 副镜</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 调焦模式 -->
+                    <div class="flex flex-col gap-1.5">
+                        <span class="text-xs text-slate-400">目镜调焦状态</span>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="teleFocusAfocalBtn" data-tele-focus="afocal" class="seg-btn active px-2.5 py-2 rounded-lg border border-slate-700 bg-slate-900/70 text-xs text-slate-300 cursor-pointer">
+                                正常无焦 (d = f₀+fₑ)
+                            </button>
+                            <button id="teleFocusFreeBtn" data-tele-focus="free" class="seg-btn px-2.5 py-2 rounded-lg border border-slate-700 bg-slate-900/70 text-xs text-slate-300 cursor-pointer">
+                                自由调节镜筒长 d
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-3">
+                        <!-- 物镜/主镜焦距 fo -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span id="teleFoLabel" class="text-slate-300">物镜焦距 (<strong class="text-sky-400">f₀</strong>)</span>
+                                <span id="valTeleFo" class="font-mono-math text-sky-300 font-semibold">240 mm</span>
+                            </div>
+                            <input type="range" id="teleFo" class="custom-slider" style="--thumb-color:#38bdf8;--thumb-glow:rgba(56,189,248,0.55)" min="100" max="360" step="5" value="240">
+                        </div>
+
+                        <!-- 目镜焦距 fe -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span id="teleFeLabel" class="text-slate-300">目镜焦距 (<strong class="text-amber-400">fₑ</strong>)</span>
+                                <span id="valTeleFe" class="font-mono-math text-amber-300 font-semibold">60 mm</span>
+                            </div>
+                            <input type="range" id="teleFe" class="custom-slider" style="--thumb-color:#fbbf24;--thumb-glow:rgba(251,191,36,0.55)" min="30" max="120" step="2" value="60">
+                        </div>
+
+                        <!-- 入射物方视角 theta0 -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span class="text-slate-300">远方物方视角 (<strong class="text-emerald-400">θ₀</strong>)</span>
+                                <span id="valTeleTheta" class="font-mono-math text-emerald-300 font-semibold">7.0°</span>
+                            </div>
+                            <input type="range" id="teleTheta" class="custom-slider" style="--thumb-color:#4ade80;--thumb-glow:rgba(74,222,128,0.55)" min="2" max="14" step="0.5" value="7">
+                        </div>
+
+                        <!-- 镜筒长度 / 折算光程 d（仅自由模式可拖） -->
+                        <div id="teleTubeRow" class="hidden pt-2 border-t border-slate-800/80">
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span id="teleTubeLabel" class="text-slate-300">镜筒间距 (<strong class="text-purple-400">d</strong>)</span>
+                                <span id="valTeleD" class="font-mono-math text-purple-300 font-semibold">300 mm</span>
+                            </div>
+                            <input type="range" id="teleD" class="custom-slider" style="--thumb-color:#c084fc;--thumb-glow:rgba(192,132,252,0.55)" min="130" max="480" step="1" value="300">
+                            <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+                                <span id="teleTubeHint">相对目镜物距 uₑ = 60.0 mm</span>
+                                <button id="btnTeleSnap" class="text-sky-400 hover:text-sky-300 underline cursor-pointer">对齐焦点</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. 光学显微镜参数面板 -->
+                <div id="panelMicroscope" class="hidden glass-panel rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                        <h2 class="text-sm sm:text-base font-semibold text-amber-300 flex items-center gap-2">
+                            <span>🔬</span><span>光学显微镜参数</span>
+                        </h2>
+                        <span class="text-[11px] font-mono-math px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-400/25">f₀ &lt; fₑ</span>
+                    </div>
+
+                    <!-- 目镜成像位置模式 -->
+                    <div class="flex flex-col gap-1.5">
+                        <span class="text-xs text-slate-400">目镜观察模式（决定最终虚像位置）</span>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button data-micro-focus="afocal" class="seg-btn active px-2 py-2 rounded-lg border border-slate-700 bg-slate-900/70 text-[11px] text-slate-300 cursor-pointer leading-tight">
+                                放松眼<br><span class="opacity-75">vₑ = ∞</span>
+                            </button>
+                            <button data-micro-focus="nearpoint" class="seg-btn px-2 py-2 rounded-lg border border-slate-700 bg-slate-900/70 text-[11px] text-slate-300 cursor-pointer leading-tight">
+                                明视距离<br><span class="opacity-75">vₑ = -D</span>
+                            </button>
+                            <button data-micro-focus="free" class="seg-btn px-2 py-2 rounded-lg border border-slate-700 bg-slate-900/70 text-[11px] text-slate-300 cursor-pointer leading-tight">
+                                自由调焦<br><span class="opacity-75">自定义 d</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-3">
+                        <!-- 物镜焦距 fo -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span class="text-slate-300">物镜焦距 (<strong class="text-sky-400">f₀</strong>)</span>
+                                <span id="valMicroFo" class="font-mono-math text-sky-300 font-semibold">20 mm</span>
+                            </div>
+                            <input type="range" id="microFo" class="custom-slider" style="--thumb-color:#38bdf8;--thumb-glow:rgba(56,189,248,0.55)" min="15" max="38" step="1" value="20">
+                        </div>
+
+                        <!-- 物距 uo (fo < uo < 2fo) -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span class="text-slate-300">物距 (<strong class="text-emerald-400">u₀</strong>, 保持 f₀&lt;u₀&lt;2f₀)</span>
+                                <span id="valMicroUo" class="font-mono-math text-emerald-300 font-semibold">27.0 mm</span>
+                            </div>
+                            <input type="range" id="microUo" class="custom-slider" style="--thumb-color:#4ade80;--thumb-glow:rgba(74,222,128,0.55)" min="23" max="39" step="0.5" value="27">
+                        </div>
+
+                        <!-- 目镜焦距 fe -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span class="text-slate-300">目镜焦距 (<strong class="text-amber-400">fₑ</strong>)</span>
+                                <span id="valMicroFe" class="font-mono-math text-amber-300 font-semibold">50 mm</span>
+                            </div>
+                            <input type="range" id="microFe" class="custom-slider" style="--thumb-color:#fbbf24;--thumb-glow:rgba(251,191,36,0.55)" min="35" max="85" step="1" value="50">
+                        </div>
+
+                        <!-- 物体高度 h0 -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span class="text-slate-300">标本高度 (<strong class="text-emerald-400">h₀</strong>)</span>
+                                <span id="valMicroH0" class="font-mono-math text-emerald-300 font-semibold">5.0 mm</span>
+                            </div>
+                            <input type="range" id="microH0" class="custom-slider" style="--thumb-color:#4ade80;--thumb-glow:rgba(74,222,128,0.55)" min="2" max="9" step="0.5" value="5">
+                        </div>
+
+                        <!-- 明视距离 D -->
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span class="text-slate-300">人眼明视距离 (<strong class="text-slate-200">D</strong>)</span>
+                                <span id="valMicroD" class="font-mono-math text-slate-200 font-semibold">250 mm</span>
+                            </div>
+                            <input type="range" id="microD" class="custom-slider" style="--thumb-color:#94a3b8;--thumb-glow:rgba(148,163,184,0.5)" min="150" max="350" step="10" value="250">
+                        </div>
+
+                        <!-- 自由镜筒长 -->
+                        <div id="microTubeRow" class="hidden pt-2 border-t border-slate-800/80">
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span class="text-slate-300">两镜间距 (<strong class="text-purple-400">d</strong>)</span>
+                                <span id="valMicroTubeD" class="font-mono-math text-purple-300 font-semibold">127 mm</span>
+                            </div>
+                            <input type="range" id="microTubeD" class="custom-slider" style="--thumb-color:#c084fc;--thumb-glow:rgba(192,132,252,0.55)" min="60" max="240" step="1" value="127">
+                            <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+                                <span id="microTubeHint">目镜物距 uₑ = 50.0 mm</span>
+                                <button id="btnMicroSnap" class="text-sky-400 hover:text-sky-300 underline cursor-pointer">对齐到 Fₑ</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. 放大率推导与实时遥测面板 -->
+                <div id="panelTelemetry" class="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-semibold text-slate-100 flex items-center gap-2">
+                            <span>📐</span><span>实时光路参数与放大率推导</span>
+                        </h3>
+                        <span id="telemetryTag" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-sky-300 border border-slate-700">望远镜</span>
+                    </div>
+                    <!-- 由 JS 动态渲染实时数值、分数推导公式与近似误差 -->
+                    <div id="telemetryBody" class="flex flex-col gap-2.5 text-xs sm:text-[13px]"></div>
+                </div>
+
+            </aside>
+        </main>
+
+        <!-- 下方区域：四种光学仪器对照表 + 放大率拓展计算卡片 -->
+        <section class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            
+            <!-- 结构相同点与核心区别对照表 -->
+            <div class="xl:col-span-12 glass-panel rounded-2xl p-4 sm:p-6">
+                <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+                    <h2 class="text-base sm:text-lg font-bold text-slate-100 flex items-center gap-2">
+                        <span>⚖️</span><span>三种望远镜与显微镜结构对照</span>
+                    </h2>
+                    <span class="text-xs text-slate-400">随上方滑块实时同步当前参数（移动端可左右滑动查看）</span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs sm:text-[13px] border-collapse min-w-[780px]">
+                        <thead>
+                            <tr class="border-b border-slate-700 text-slate-300">
+                                <th class="text-left py-2.5 px-3 font-semibold w-[14%]">对比维度</th>
+                                <th class="text-left py-2.5 px-3 font-semibold text-sky-300 w-[21.5%] bg-sky-500/5">🔭 开普勒式</th>
+                                <th class="text-left py-2.5 px-3 font-semibold text-emerald-300 w-[21.5%] bg-emerald-500/5">🔭 伽利略式</th>
+                                <th class="text-left py-2.5 px-3 font-semibold text-indigo-300 w-[21.5%] bg-indigo-500/5">🪞 牛顿反射式</th>
+                                <th class="text-left py-2.5 px-3 font-semibold text-amber-300 w-[21.5%] bg-amber-500/5">🔬 光学显微镜</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-800/80 text-slate-300">
+                            <tr>
+                                <td class="py-2.5 px-3 font-medium text-slate-400">光学元件组合</td>
+                                <td class="py-2.5 px-3 bg-sky-500/5"><strong>凸透镜</strong>物镜 + <strong>凸透镜</strong>目镜（折射）</td>
+                                <td class="py-2.5 px-3 bg-emerald-500/5"><strong>凸透镜</strong>物镜 + <strong>凹透镜</strong>目镜（折射）</td>
+                                <td class="py-2.5 px-3 bg-indigo-500/5"><strong>凹面主镜</strong> + 45° 副平面镜 + <strong>凸透镜</strong>目镜</td>
+                                <td class="py-2.5 px-3 bg-amber-500/5"><strong>短焦凸透镜</strong>物镜 + <strong>凸透镜</strong>目镜</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 px-3 font-medium text-slate-400">焦距关系</td>
+                                <td class="py-2.5 px-3 bg-sky-500/5"><strong class="text-sky-300">f₀ &gt; fₑ &gt; 0</strong><br><span class="text-[11px] font-mono-math text-slate-400" id="tblTeleF">当前：240 / 60 mm</span></td>
+                                <td class="py-2.5 px-3 bg-emerald-500/5"><strong class="text-emerald-300">f₀ &gt; |fₑ|, fₑ &lt; 0</strong><br><span class="text-[11px] font-mono-math text-slate-400" id="tblGalF">当前：240 / −60 mm</span></td>
+                                <td class="py-2.5 px-3 bg-indigo-500/5"><strong class="text-indigo-300">f₀ &gt; fₑ &gt; 0</strong><br><span class="text-[11px] font-mono-math text-slate-400" id="tblNewtF">当前：240 / 60 mm</span></td>
+                                <td class="py-2.5 px-3 bg-amber-500/5"><strong class="text-amber-300">f₀ &lt; fₑ</strong><br><span class="text-[11px] font-mono-math text-slate-400" id="tblMicroF">当前：20 / 50 mm</span></td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 px-3 font-medium text-slate-400">中间像 A′B′</td>
+                                <td class="py-2.5 px-3 bg-sky-500/5">后焦面成倒立<strong>实像</strong><br><span class="text-[11px] text-slate-400">可加装十字分划板测距</span></td>
+                                <td class="py-2.5 px-3 bg-emerald-500/5"><strong>无实像</strong>（会聚前被拦截）<br><span class="text-[11px] text-slate-400">作为目镜的虚物</span></td>
+                                <td class="py-2.5 px-3 bg-indigo-500/5">经副镜折转 90° 成倒立<strong>实像</strong><br><span class="text-[11px] text-slate-400">位于镜筒侧方调焦座</span></td>
+                                <td class="py-2.5 px-3 bg-amber-500/5">2f₀ 外成倒立<strong>放大实像</strong><br><span class="text-[11px] text-slate-400">|β₀| = v₀/u₀ &gt; 1</span></td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 px-3 font-medium text-slate-400">无焦镜筒长度</td>
+                                <td class="py-2.5 px-3 bg-sky-500/5 font-mono-math">d = f₀ + fₑ<br><span id="tblTeleD" class="text-sky-300 text-[11px]">(300 mm)</span></td>
+                                <td class="py-2.5 px-3 bg-emerald-500/5 font-mono-math">d = f₀ − |fₑ|<br><span id="tblGalD" class="text-emerald-300 text-[11px]">(180 mm)</span></td>
+                                <td class="py-2.5 px-3 bg-indigo-500/5 font-mono-math">光程 d = f₀ + fₑ<br><span id="tblNewtD" class="text-indigo-300 text-[11px]">(折转后更短)</span></td>
+                                <td class="py-2.5 px-3 bg-amber-500/5 font-mono-math">d = v₀ + uₑ<br><span id="tblMicroD" class="text-amber-300 text-[11px]">(127.1 mm)</span></td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 px-3 font-medium text-slate-400">最终像性质</td>
+                                <td class="py-2.5 px-3 bg-sky-500/5"><strong class="text-rose-300">倒立</strong>放大虚像</td>
+                                <td class="py-2.5 px-3 bg-emerald-500/5"><strong class="text-emerald-300">正立</strong>放大虚像</td>
+                                <td class="py-2.5 px-3 bg-indigo-500/5"><strong class="text-rose-300">倒立</strong>放大虚像（侧视）</td>
+                                <td class="py-2.5 px-3 bg-amber-500/5"><strong class="text-rose-300">倒立</strong>放大虚像</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 px-3 font-medium text-slate-400">放大率公式</td>
+                                <td class="py-2.5 px-3 bg-sky-500/5 font-mono-math">M = −f₀ / fₑ<br><span class="text-[11px] text-slate-400" id="tblTeleM">当前：−4.00×</span></td>
+                                <td class="py-2.5 px-3 bg-emerald-500/5 font-mono-math">M = +f₀ / |fₑ|<br><span class="text-[11px] text-slate-400" id="tblGalM">当前：+4.00×</span></td>
+                                <td class="py-2.5 px-3 bg-indigo-500/5 font-mono-math">M = −f₀ / fₑ<br><span class="text-[11px] text-slate-400" id="tblNewtM">当前：−4.00×</span></td>
+                                <td class="py-2.5 px-3 bg-amber-500/5 font-mono-math">M = −(L·D)/(f₀·fₑ)<br><span class="text-[11px] text-slate-400" id="tblMicroM">当前：−14.29×</span></td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 px-3 font-medium text-slate-400">出瞳与工程优缺点</td>
+                                <td class="py-2.5 px-3 bg-sky-500/5">镜外<strong>实出瞳</strong>，视场大；但有色差且镜筒较长</td>
+                                <td class="py-2.5 px-3 bg-emerald-500/5">镜内<strong>虚出瞳</strong>，镜身短且正像；但高倍视场极窄（钥匙孔效应）</td>
+                                <td class="py-2.5 px-3 bg-indigo-500/5">反射<strong>完全无色差</strong>、易造大口径；但副镜略有中心遮挡</td>
+                                <td class="py-2.5 px-3 bg-amber-500/5">实像 + 目镜二次接力放大；受衍射极限约束</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 放大率拓展推导与进阶思考（2×2 卡片网格） -->
+            <div class="xl:col-span-12 glass-panel rounded-2xl p-4 sm:p-6">
+                <h2 class="text-base sm:text-lg font-bold text-slate-100 flex items-center gap-2 mb-4">
+                    <span>🧮</span><span>放大率拓展推导与折射/反射工程思考</span>
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <div class="rounded-xl bg-slate-900/75 border border-slate-800 p-3.5 flex flex-col gap-1.5">
+                        <div class="text-xs sm:text-[13px] font-semibold text-sky-300">1. 为什么望远镜公式中不用出现明视距离 D？</div>
+                        <p class="text-xs text-slate-300 leading-relaxed">
+                            远物无法拿到人眼明视距离 D = 250 mm 处，所以裸眼基准角只能取原处视角 <span class="font-mono-math text-emerald-300">θ₀</span>。在中间像面有 <span class="font-mono-math">h′ = f₀·tanθ₀</span>，经目镜后 <span class="font-mono-math">tanθ = h′ / |fₑ|</span>，于是 <span class="font-mono-math text-amber-300">h′ 恰好约去</span>：开普勒与牛顿式得 <span class="font-mono-math text-sky-300">M = −f₀ / fₑ</span>（倒像），伽利略式得 <span class="font-mono-math text-emerald-300">M = +f₀ / |fₑ|</span>（正像）。
+                        </p>
+                    </div>
+
+                    <div class="rounded-xl bg-slate-900/75 border border-slate-800 p-3.5 flex flex-col gap-1.5">
+                        <div class="text-xs sm:text-[13px] font-semibold text-amber-300">2. 显微镜公式的严格恒等变换 (v₀/u₀ = L/f₀)</div>
+                        <p class="text-xs text-slate-300 leading-relaxed">
+                            由物镜薄透镜方程 <span class="font-mono-math">1/u₀ + 1/v₀ = 1/f₀</span> 两边同乘 <span class="font-mono-math">v₀</span> 得 <span class="font-mono-math">v₀/u₀ = (v₀ − f₀)/f₀ = L/f₀</span>！其中 <strong>L = v₀ − f₀</strong> 正是 <span class="text-sky-300">F₀′</span> 与 <span class="text-amber-300">Fₑ</span> 的间距（光学镜筒长度）。因此放松眼观察时 <span class="font-mono-math text-amber-300">M = −(L/f₀)·(D/fₑ)</span> 是严格等式；明视距离观察时目镜额外 +1。
+                        </p>
+                    </div>
+
+                    <div class="rounded-xl bg-slate-900/75 border border-slate-800 p-3.5 flex flex-col gap-1.5">
+                        <div class="text-xs sm:text-[13px] font-semibold text-emerald-300">3. 伽利略式的“虚出瞳”与正立成像奥秘</div>
+                        <p class="text-xs text-slate-300 leading-relaxed">
+                            切换至<strong>伽利略式</strong>可见：凹透镜在光线尚未会聚成实像前将其截住，因此镜筒长度缩短为 <span class="font-mono-math text-emerald-300">d = f₀ − |fₑ|</span>，出射平行光与入射光同向倾斜（成<strong>正立虚像</strong>），适合做低倍观剧镜。但其出瞳落在镜筒<strong>内部</strong>（虚出瞳），人眼无法贴合出瞳，导致高倍时视场急剧收缩。
+                        </p>
+                    </div>
+
+                    <div class="rounded-xl bg-slate-900/75 border border-slate-800 p-3.5 flex flex-col gap-1.5">
+                        <div class="text-xs sm:text-[13px] font-semibold text-indigo-300">4. 牛顿反射式的“折叠光程”与零色差优势</div>
+                        <p class="text-xs text-slate-300 leading-relaxed">
+                            切换至<strong>牛顿反射式</strong>可见：抛物面主镜遵循反射定律（入射角 = 反射角），不发生折射，因此<strong>彻底消除色差</strong>；只需磨制一个光学表面即可造出数米口径的大型天文望远镜。45° 副镜将光路折转 90° 引出镜筒侧方，总光程依然严格满足无焦公式 <span class="font-mono-math text-indigo-300">d = f₀ + fₑ</span>。
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        /**
+         * =========================================================================
+         * 光学望远镜（开普勒 / 伽利略 / 牛顿）与显微镜光学模拟引擎
+         * 核心物理约定：
+         * 1. 物理坐标系 (x, y)：+x 向右（光主传播方向），+y 向上（主光轴 y = 0）。
+         * 2. 所有薄透镜光路均采用精确近轴 ABCD 折射规则：m_out = m_in - y_lens / f，
+         *    牛顿反射式采用精确 45° 平面镜向量反射规律，确保焦距、镜筒长与放大率 100% 自洽。
+         * =========================================================================
+         */
+        (function () {
+            'use strict';
+
+            // ------------------------- 全局状态管理 -------------------------
+            const DEFAULT_STATE = {
+                mode: 'telescope',          // 'telescope' | 'microscope' | 'compare'
+                tele: {
+                    type: 'kepler',         // 'kepler' | 'galileo' | 'newton'
+                    fo: 240,                // 物镜/主镜焦距 (mm)
+                    fe: 60,                 // 目镜焦距绝对值 |fe| (mm)
+                    theta0Deg: 7.0,         // 入射平行光与主光轴夹角 (°)
+                    focusMode: 'afocal',    // 'afocal' | 'free'
+                    d: 300                  // 两镜间距或折算光程 (mm)
+                },
+                micro: {
+                    fo: 20,                 // 物镜焦距 (mm)
+                    fe: 50,                 // 目镜焦距 (mm)
+                    uo: 27,                 // 物距 (mm)
+                    h0: 5.0,                // 标本高度 (mm)
+                    D: 250,                 // 明视距离 (mm)
+                    focusMode: 'afocal',    // 'afocal' (ve = ∞) | 'nearpoint' (ve = -D) | 'free'
+                    d: 127                  // 自由调节时的两镜间距 (mm)
+                },
+                layers: {
+                    rays: true,
+                    geometry: true,
+                    focal: true,
+                    beam: true,
+                    eye: true
+                }
+            };
+
+            const state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+
+            // 颜色系统（统一编码物镜、目镜、物体、中间实像与虚像）
+            const COLORS = {
+                objLens: '#38bdf8',
+                objLensFill: 'rgba(56, 189, 248, 0.22)',
+                eyeLens: '#fbbf24',
+                eyeLensFill: 'rgba(251, 191, 36, 0.22)',
+                object: '#4ade80',
+                img1: '#fb7185',
+                img2: '#c084fc',
+                ray1: '#38bdf8',
+                ray2: '#4ade80',
+                ray3: '#2dd4bf',
+                rayOut: '#fbbf24',
+                axis: 'rgba(148, 163, 184, 0.45)',
+                grid: 'rgba(148, 163, 184, 0.06)',
+                beam: 'rgba(56, 189, 248, 0.11)',
+                beamOut: 'rgba(251, 191, 36, 0.13)',
+                dimLine: '#94a3b8',
+                mirror: '#a5b4fc'
+            };
+
+            // ------------------------- DOM 元素缓存 -------------------------
+            const canvas = document.getElementById('opticsCanvas');
+            const canvasWrapper = document.getElementById('canvasWrapper');
+            let ctx = null;
+            try {
+                ctx = canvas.getContext('2d');
+            } catch (err) {
+                console.error('Canvas 初始化失败:', err);
+                return;
+            }
+
+            const statusBadge = document.getElementById('statusBadge');
+            const canvasHint = document.getElementById('canvasHint');
+            const compareCallout = document.getElementById('compareCallout');
+            const panelTelescope = document.getElementById('panelTelescope');
+            const panelMicroscope = document.getElementById('panelMicroscope');
+            const telemetryTag = document.getElementById('telemetryTag');
+            const telemetryBody = document.getElementById('telemetryBody');
+
+            // 望远镜控件引用
+            const teleFo = document.getElementById('teleFo');
+            const teleFe = document.getElementById('teleFe');
+            const teleTheta = document.getElementById('teleTheta');
+            const teleD = document.getElementById('teleD');
+            const teleTubeRow = document.getElementById('teleTubeRow');
+            const telePanelTitle = document.getElementById('telePanelTitle');
+            const teleRatioBadge = document.getElementById('teleRatioBadge');
+            const teleFoLabel = document.getElementById('teleFoLabel');
+            const teleFeLabel = document.getElementById('teleFeLabel');
+            const teleTubeLabel = document.getElementById('teleTubeLabel');
+            const teleFocusAfocalBtn = document.getElementById('teleFocusAfocalBtn');
+            const teleFocusFreeBtn = document.getElementById('teleFocusFreeBtn');
+            const btnTeleSnap = document.getElementById('btnTeleSnap');
+
+            // 显微镜控件引用
+            const microFo = document.getElementById('microFo');
+            const microUo = document.getElementById('microUo');
+            const microFe = document.getElementById('microFe');
+            const microH0 = document.getElementById('microH0');
+            const microD = document.getElementById('microD');
+            const microTubeD = document.getElementById('microTubeD');
+            const microTubeRow = document.getElementById('microTubeRow');
+
+            // 当前帧拖拽热区缓存（屏幕像素坐标）与正在进行的拖拽状态
+            let dragTargets = [];
+            let activeDrag = null;
+
+            // ------------------------- 通用数学与 UI 辅助函数 -------------------------
+            /** 将数值限制在 [min, max] 区间内 */
+            function clamp(val, min, max) {
+                return Math.min(max, Math.max(min, val));
+            }
+
+            /** 格式化浮点数为指定小数位 */
+            function fmt(val, digits = 1) {
+                if (!Number.isFinite(val)) return '∞';
+                return val.toFixed(digits);
+            }
+
+            /** 角度转弧度 */
+            function degToRad(deg) {
+                return (deg * Math.PI) / 180;
+            }
+
+            /** 弧度转角度 */
+            function radToDeg(rad) {
+                return (rad * 180) / Math.PI;
+            }
+
+            /** 构造 HTML 分数公式排版 */
+            function frac(num, den) {
+                return `<span class="math-frac"><span class="num">${num}</span><span class="den">${den}</span></span>`;
+            }
+
+            /** 显示或隐藏画布左上角轻量物理状态徽章 */
+            function showBadge(text, tone = 'amber') {
+                if (!text) {
+                    statusBadge.classList.add('hidden');
+                    statusBadge.textContent = '';
+                    return;
+                }
+                const toneClasses = {
+                    amber: 'bg-amber-500/20 border-amber-400/45 text-amber-200',
+                    rose: 'bg-rose-500/20 border-rose-400/45 text-rose-200',
+                    emerald: 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200',
+                    sky: 'bg-sky-500/20 border-sky-400/45 text-sky-200'
+                };
+                statusBadge.className = 'absolute top-3 left-3 max-w-[90%] px-3 py-1.5 rounded-lg text-xs font-medium border backdrop-blur-md pointer-events-none ' + (toneClasses[tone] || toneClasses.amber);
+                statusBadge.textContent = text;
+            }
+
+            // ------------------------- 光学求解器 -------------------------
+            /**
+             * 求解开普勒式望远镜（凸物镜 + 凸目镜）
+             * 原点 x = 0 为物镜光心 O1，远物平行光自左上斜向右下方射入（m0 = -tan(theta0)）
+             */
+            function solveKeplerTelescope(cfg) {
+                const fo = cfg.fo;
+                const fe = cfg.fe;
+                const theta0Deg = clamp(cfg.theta0Deg, 1, 20);
+                const theta0Rad = degToRad(theta0Deg);
+                const mIn = Math.tan(theta0Rad);
+                const m0 = -mIn;
+
+                // 无焦状态下镜筒长为 fo + fe，自由模式下取用户调节的 d
+                const d = cfg.focusMode === 'afocal' ? (fo + fe) : clamp(cfg.d, fo + fe * 0.45, fo + fe * 1.35);
+                const ue = Math.max(2, d - fo); // 中间实像位于目镜左侧距离 ue 处
+                const isAfocal = Math.abs(ue - fe) < 0.6;
+
+                // 中间倒立实像 A'B' 位于物镜后焦面 x = fo
+                const yImg1 = -fo * mIn;
+                const h1 = Math.abs(yImg1);
+
+                // 计算最终二次成像位置 ve
+                let ve = Infinity;
+                let xImg2 = Infinity;
+                let yImg2 = Infinity;
+                let img2Type = 'afocal';
+                if (!isAfocal) {
+                    ve = (ue * fe) / (ue - fe);
+                    xImg2 = d + ve;
+                    yImg2 = -yImg1 * (ve / ue);
+                    img2Type = ve < 0 ? 'virtual' : 'real';
+                }
+
+                // 3 条特征光线（入瞳半宽 rObj 随 fo 适度缩放）
+                const rObj = clamp(fo * 0.22, 28, 58);
+                const objBeamWidth = rObj * 2;
+                const rayDefs = [
+                    { yo: rObj, color: COLORS.ray1 },
+                    { yo: 0, color: COLORS.ray2 },
+                    { yo: -rObj, color: COLORS.ray3 }
+                ];
+
+                const rays = rayDefs.map(def => {
+                    const m1 = m0 - def.yo / fo;
+                    const ye = def.yo + m1 * d;
+                    const m2 = m1 - ye / fe;
+                    return { yo: def.yo, m0, m1, ye, m2, color: def.color };
+                });
+
+                // 出瞳位置：物镜经目镜所成实像位置 v_p = d * fe / (d - fe)
+                const vPupil = Math.abs(d - fe) > 1e-3 ? (d * fe) / (d - fe) : Infinity;
+                const xExitPupil = Number.isFinite(vPupil) ? (d + vPupil) : Infinity;
+                const eyeBeamWidth = Math.max(0.5, Math.abs(rays[0].ye - rays[2].ye));
+
+                // 主像方视角（中间像尖端 B' 至目镜光心 O2 连线倾角）
+                const mExitPrincipal = -yImg1 / ue;
+                const thetaOutRad = Math.atan(Math.abs(mExitPrincipal));
+                const thetaOutDeg = radToDeg(thetaOutRad);
+
+                // 视角放大率（倒立为负）
+                const M_tan = -(fo / ue);
+                const M_angle = -(thetaOutRad / theta0Rad);
+                const approxErrPct = Math.abs(M_tan) > 1e-6 ? Math.abs((M_angle - M_tan) / M_tan) * 100 : 0;
+
+                return {
+                    type: 'kepler',
+                    fo, fe, d, ue, ve,
+                    theta0Deg, theta0Rad, mIn, m0,
+                    thetaOutRad, thetaOutDeg, mExitPrincipal,
+                    yImg1, h1,
+                    isAfocal, img2Type,
+                    xObj: 0, xImg1: fo, xEye: d,
+                    xImg2, yImg2,
+                    xFoPrime: fo, xFe: d - fe, xFePrime: d + fe,
+                    xExitPupil, vPupil, rObj,
+                    M_tan, M_angle, approxErrPct,
+                    rays, objBeamWidth, eyeBeamWidth
+                };
+            }
+
+            /**
+             * 求解伽利略式望远镜（凸物镜 + 凹目镜）
+             * 凹目镜焦距为 -fe (fe > 0 代表绝对值 |fe|)，放在物镜焦点之前拦截光线
+             */
+            function solveGalileoTelescope(cfg) {
+                const fo = cfg.fo;
+                const fe = cfg.fe; // 凹目镜焦距绝对值 |fe|
+                const theta0Deg = clamp(cfg.theta0Deg, 1, 20);
+                const theta0Rad = degToRad(theta0Deg);
+                const mIn = Math.tan(theta0Rad);
+                const m0 = -mIn;
+
+                const d = cfg.focusMode === 'afocal'
+                    ? Math.max(15, fo - fe)
+                    : clamp(cfg.d, Math.max(15, fo - fe * 1.4), fo - fe * 0.3);
+                const ue = Math.max(2, fo - d); // 虚物位于凹目镜右侧距离 ue 处
+                const isAfocal = Math.abs(ue - fe) < 0.6;
+
+                // 若没有凹目镜拦截，原本会落在 x = fo 的虚拟中间像 A'B'
+                const yImg1 = -fo * mIn;
+                const h1 = Math.abs(yImg1);
+
+                // 凹目镜（虚物正 distance ue，f = -fe）：1/v - 1/(-ue) = 1/(-fe) => ve = ue*fe / (fe - ue)
+                // 当 ue > fe (d < fo - |fe|) 时 ve < 0 成正立虚像于目镜左侧；ue < fe 时 ve > 0 成倒立实像
+                let ve = Infinity;
+                let xImg2 = Infinity;
+                let yImg2 = Infinity;
+                let img2Type = 'afocal';
+                if (!isAfocal) {
+                    ve = (ue * fe) / (fe - ue);
+                    xImg2 = d + ve;
+                    yImg2 = (yImg1 / ue) * ve; // ve < 0 且 yImg1 < 0 => yImg2 > 0（正立！）
+                    img2Type = ve < 0 ? 'virtual' : 'real';
+                }
+
+                const rObj = clamp(fo * 0.22, 28, 58);
+                const objBeamWidth = rObj * 2;
+                const rayDefs = [
+                    { yo: rObj, color: COLORS.ray1 },
+                    { yo: 0, color: COLORS.ray2 },
+                    { yo: -rObj, color: COLORS.ray3 }
+                ];
+
+                // 凹目镜焦距为 -fe
+                const rays = rayDefs.map(def => {
+                    const m1 = m0 - def.yo / fo;
+                    const ye = def.yo + m1 * d;
+                    const m2 = m1 - ye / (-fe);
+                    return { yo: def.yo, m0, m1, ye, m2, color: def.color };
+                });
+
+                // 虚出瞳落在镜筒内部（目镜左侧）：v_p = -d * fe / (d + fe)
+                const vPupil = -(d * fe) / (d + fe);
+                const xExitPupil = d + vPupil;
+                const eyeBeamWidth = Math.max(0.5, Math.abs(rays[0].ye - rays[2].ye));
+
+                // 主像方视角（与入射光线同向倾斜 => 正立虚像）
+                const mExitPrincipal = yImg1 / ue;
+                const thetaOutRad = Math.atan(Math.abs(mExitPrincipal));
+                const thetaOutDeg = radToDeg(thetaOutRad);
+
+                // 正立视角放大率（取正号）
+                const M_tan = +(fo / ue);
+                const M_angle = +(thetaOutRad / theta0Rad);
+                const approxErrPct = Math.abs(M_tan) > 1e-6 ? Math.abs((M_angle - M_tan) / M_tan) * 100 : 0;
+
+                return {
+                    type: 'galileo',
+                    fo, fe, d, ue, ve,
+                    theta0Deg, theta0Rad, mIn, m0,
+                    thetaOutRad, thetaOutDeg, mExitPrincipal,
+                    yImg1, h1,
+                    isAfocal, img2Type,
+                    xObj: 0, xImg1: fo, xEye: d,
+                    xImg2, yImg2,
+                    xFoPrime: fo, xFe: d + fe, xFePrime: d - fe,
+                    xExitPupil, vPupil, rObj,
+                    M_tan, M_angle, approxErrPct,
+                    rays, objBeamWidth, eyeBeamWidth
+                };
+            }
+
+            /**
+             * 求解牛顿反射式望远镜（抛物凹面主镜 + 45° 副平面镜 + 侧置凸目镜）
+             * 物理约定：主镜顶点位于 (0, 0) 朝向右方 (+x)；光线自右向左射入，反射向右后经 45° 副镜折转向上 (+y)。
+             */
+            function solveNewtonTelescope(cfg) {
+                const fo = cfg.fo;
+                const fe = cfg.fe;
+                const theta0Deg = clamp(cfg.theta0Deg, 1, 20);
+                const theta0Rad = degToRad(theta0Deg);
+                const mIn = Math.tan(theta0Rad);
+                const m0 = -mIn; // 经主镜反射向右后，主轴方向上偏斜 -mIn
+
+                // 折叠几何：副镜距主镜 s < fo，竖直折转臂长 Lf = fo - s
+                const s = Math.round(fo * 0.62);
+                const Lf = fo - s;
+                const d = cfg.focusMode === 'afocal' ? (fo + fe) : clamp(cfg.d, fo + fe * 0.45, fo + fe * 1.35);
+                const ue = Math.max(2, d - fo); // 侧置目镜位于折转焦点上方 ue 处
+                const yEye = Lf + ue;
+                const isAfocal = Math.abs(ue - fe) < 0.6;
+
+                // 折转后的中间倒立实像 A'B' 位于水平面 y = Lf，横向偏移 -mIn * fo
+                const xImg1Offset = -mIn * fo;
+                const yImg1 = xImg1Offset;
+                const h1 = Math.abs(xImg1Offset);
+
+                // 二次成像（沿竖直目镜轴：ve < 0 表示虚像落在侧置目镜下方）
+                let ve = Infinity;
+                let yImg2 = Infinity;
+                let img2Type = 'afocal';
+                if (!isAfocal) {
+                    ve = (ue * fe) / (ue - fe);
+                    yImg2 = yEye + ve;
+                    img2Type = ve < 0 ? 'virtual' : 'real';
+                }
+
+                // 3 条特征光线，采用严格 45° 镜面 (y = x - s) 反射规律：
+                // 反射前 (dx, dy) = (1, m1) -> 反射后 (dx, dy) = (m1, 1)
+                const rObj = clamp(fo * 0.22, 28, 56);
+                const objBeamWidth = rObj * 2;
+                const rayDefs = [
+                    { yo: rObj, color: COLORS.ray1 },
+                    { yo: 0, color: COLORS.ray2 },
+                    { yo: -rObj, color: COLORS.ray3 }
+                ];
+
+                const rays = rayDefs.map(def => {
+                    const m1 = m0 - def.yo / fo;
+                    // 与 45° 镜面 y = x - s 求精确交点
+                    const denom = 1 - m1;
+                    const xm = (s + def.yo) / denom;
+                    const ym = xm - s;
+                    // 反射向上后达到侧置目镜 y = yEye 时的横向坐标 x_e
+                    const xe = xm + m1 * (yEye - ym);
+                    const uLat = xe - s;
+                    // 经凸目镜折射后的横向斜率 dx/dy
+                    const mxOut = m1 - uLat / fe;
+                    // 保持与开普勒数据结构兼容的字段
+                    return {
+                        yo: def.yo, m0, m1,
+                        xm, ym, xe, uLat, mxOut,
+                        ye: uLat, m2: mxOut,
+                        color: def.color
+                    };
+                });
+
+                const eyeBeamWidth = Math.max(0.5, Math.abs(rays[0].uLat - rays[2].uLat));
+                const mExitPrincipal = -xImg1Offset / ue;
+                const thetaOutRad = Math.atan(Math.abs(mExitPrincipal));
+                const thetaOutDeg = radToDeg(thetaOutRad);
+
+                const M_tan = -(fo / ue);
+                const M_angle = -(thetaOutRad / theta0Rad);
+                const approxErrPct = Math.abs(M_tan) > 1e-6 ? Math.abs((M_angle - M_tan) / M_tan) * 100 : 0;
+
+                return {
+                    type: 'newton',
+                    fo, fe, s, Lf, d, ue, ve, yEye,
+                    theta0Deg, theta0Rad, mIn, m0,
+                    thetaOutRad, thetaOutDeg, mExitPrincipal,
+                    xImg1Offset, yImg1, h1,
+                    isAfocal, img2Type,
+                    rObj,
+                    M_tan, M_angle, approxErrPct,
+                    rays, objBeamWidth, eyeBeamWidth
+                };
+            }
+
+            /** 根据当前选择类型分派望远镜求解器 */
+            function solveTelescope(cfg) {
+                if (cfg.type === 'galileo') return solveGalileoTelescope(cfg);
+                if (cfg.type === 'newton') return solveNewtonTelescope(cfg);
+                return solveKeplerTelescope(cfg);
+            }
+
+            /**
+             * 计算光学显微镜精确光路与参数
+             * 原点 x = 0 为物镜光心 O1，标本位于 x = -uo (uo 满足 fo < uo < 2fo)
+             */
+            function solveMicroscope(cfg) {
+                const fo = cfg.fo;
+                const fe = cfg.fe;
+                const uo = clamp(cfg.uo, fo * 1.05, fo * 2.5);
+                const h0 = cfg.h0;
+                const D = cfg.D;
+
+                // 物镜成倒立放大实像
+                const vo = (uo * fo) / (uo - fo);
+                const beta0 = -vo / uo; // 负号表示倒立
+                const yImg1 = h0 * beta0;
+                const h1 = Math.abs(yImg1);
+                const L = vo - fo;      // 光学镜筒长 L = v0 - f0
+
+                // 根据观察模式决定目镜物距 ue 与镜筒间距 d
+                let ue;
+                if (cfg.focusMode === 'afocal') {
+                    ue = fe;
+                } else if (cfg.focusMode === 'nearpoint') {
+                    ue = (D * fe) / (D + fe);
+                } else {
+                    ue = Math.max(4, cfg.d - vo);
+                }
+                const d = vo + ue;
+
+                const isAfocal = Math.abs(ue - fe) < 0.6;
+                let ve = Infinity;
+                let xImg2 = -Infinity;
+                let yImg2 = -Infinity;
+                let img2Type = 'afocal'; // 'afocal' | 'virtual' | 'real'
+                if (!isAfocal) {
+                    ve = (ue * fe) / (ue - fe);
+                    xImg2 = d + ve;
+                    yImg2 = -yImg1 * (ve / ue);
+                    img2Type = ve < 0 ? 'virtual' : 'real';
+                }
+
+                // 3 条特征光线（自标本尖端 B(-uo, h0) 出发）
+                const rayDefs = [
+                    { yo: h0, m0: 0, color: COLORS.ray1 },                      // 平行主光轴 -> 过 F0'
+                    { yo: 0, m0: -h0 / uo, color: COLORS.ray2 },                // 过物镜光心 O1
+                    { yo: yImg1, m0: (yImg1 - h0) / uo, color: COLORS.ray3 }    // 过物镜前焦点 F0 -> 出射平行
+                ];
+                const rays = rayDefs.map(def => {
+                    const m1 = def.m0 - def.yo / fo;
+                    const ye = def.yo + m1 * d;
+                    const m2 = m1 - ye / fe;
+                    return { yo: def.yo, m0: def.m0, m1, ye, m2, color: def.color };
+                });
+
+                // 像方视角 θ（B' 到目镜光心 O2 连线倾角）与裸眼明视距离基准 θ₀
+                const mExitPrincipal = ue !== 0 ? (-yImg1 / ue) : 0;
+                const thetaOutRad = Math.atan(Math.abs(mExitPrincipal));
+                const thetaOutDeg = radToDeg(thetaOutRad);
+                const theta0Deg = radToDeg(Math.atan(h0 / D));
+
+                // 目镜视角放大率 Γe 与总放大率 M
+                const Gamma_e = D / ue;
+                const M_total = beta0 * Gamma_e;
+                const M_formula_check = -(L / fo) * (D / ue);
+
+                const maxObjY = Math.max(...rays.map(r => Math.abs(r.yo)), h0 * 1.35);
+                const maxEyeY = Math.max(...rays.map(r => Math.abs(r.ye)), h1 * 1.15);
+
+                return {
+                    fo, fe, uo, vo, ue, ve, d, h0, h1, yImg1, L, D,
+                    beta0, Gamma_e, M_total, M_formula_check,
+                    isAfocal, img2Type,
+                    xObject: -uo, xObj: 0, xImg1: vo, xEye: d,
+                    xImg2, yImg2,
+                    xFo: -fo, x2Fo: -2 * fo, xFoPrime: fo,
+                    xFe: d - fe, xFePrime: d + fe,
+                    theta0Deg, thetaOutRad, thetaOutDeg,
+                    rays, maxObjY, maxEyeY
+                };
+            }
+
+            // ------------------------- Canvas 绘图原语 -------------------------
+            /** 绘制带圆角背景胶囊的标注文字 */
+            function drawPillLabel(text, cx, cy, color, opts = {}) {
+                if (!text || !Number.isFinite(cx) || !Number.isFinite(cy)) return;
+                ctx.save();
+                const fontSize = opts.fontSize || 10.5;
+                ctx.font = `${opts.bold ? '600' : '500'} ${fontSize}px "JetBrains Mono", "Inter", sans-serif`;
+                const tw = ctx.measureText(text).width;
+                const padX = opts.padX ?? 6;
+                const padY = opts.padY ?? 2.5;
+                const rw = tw + padX * 2;
+                const rh = fontSize + padY * 2;
+                const rx = cx - rw / 2;
+                const ry = cy - rh / 2;
+                const radius = Math.min(6, rh / 2);
+
+                ctx.beginPath();
+                ctx.moveTo(rx + radius, ry);
+                ctx.lineTo(rx + rw - radius, ry);
+                ctx.quadraticCurveTo(rx + rw, ry, rx + rw, ry + radius);
+                ctx.lineTo(rx + rw, ry + rh - radius);
+                ctx.quadraticCurveTo(rx + rw, ry + rh, rx + rw - radius, ry + rh);
+                ctx.lineTo(rx + radius, ry + rh);
+                ctx.quadraticCurveTo(rx, ry + rh, rx, ry + rh - radius);
+                ctx.lineTo(rx, ry + radius);
+                ctx.quadraticCurveTo(rx, ry, rx + radius, ry);
+                ctx.closePath();
+
+                ctx.fillStyle = opts.bg || 'rgba(10, 15, 28, 0.86)';
+                ctx.fill();
+                if (opts.border) {
+                    ctx.strokeStyle = opts.border;
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+
+                ctx.fillStyle = color;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(text, cx, cy + 0.5);
+                ctx.restore();
+            }
+
+            /** 绘制焦点十字圆点与标签 */
+            function drawFocalPoint(sx, cy, label, color, below = true) {
+                if (!Number.isFinite(sx) || !Number.isFinite(cy)) return;
+                ctx.save();
+                ctx.fillStyle = color;
+                ctx.strokeStyle = '#070b14';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(sx, cy, 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                if (label) {
+                    drawPillLabel(label, sx, cy + (below ? 17 : -17), color, { fontSize: 9.8, padX: 4, padY: 1.5 });
+                }
+                ctx.restore();
+            }
+
+            /** 绘制竖直双凸薄透镜（可选水平旋转，供牛顿侧置目镜使用） */
+            function drawConvexLens(sx, cy, halfH, color, fillColor, horizontal = false) {
+                const thick = clamp(halfH * 0.16, 7, 15);
+                ctx.save();
+                ctx.translate(sx, cy);
+                if (horizontal) ctx.rotate(Math.PI / 2);
+
+                ctx.beginPath();
+                ctx.moveTo(0, -halfH);
+                ctx.quadraticCurveTo(thick * 1.35, 0, 0, halfH);
+                ctx.quadraticCurveTo(-thick * 1.35, 0, 0, -halfH);
+                ctx.closePath();
+
+                ctx.fillStyle = fillColor;
+                ctx.fill();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2.4;
+                ctx.stroke();
+
+                // 透镜光心微弱中线
+                ctx.beginPath();
+                ctx.moveTo(0, -halfH + 4);
+                ctx.lineTo(0, halfH - 4);
+                ctx.strokeStyle = color + '44';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([4, 4]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // 顶端与底端标准凸透镜符号箭头
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(-5, -halfH + 7);
+                ctx.lineTo(0, -halfH - 1);
+                ctx.lineTo(5, -halfH + 7);
+                ctx.moveTo(-5, halfH - 7);
+                ctx.lineTo(0, halfH + 1);
+                ctx.lineTo(5, halfH - 7);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            /** 绘制竖直双凹薄透镜（伽利略目镜） */
+            function drawConcaveLens(sx, cy, halfH, color, fillColor) {
+                const waist = clamp(halfH * 0.06, 3, 6);
+                const edgeW = clamp(halfH * 0.18, 9, 15);
+                ctx.save();
+                ctx.translate(sx, cy);
+
+                ctx.beginPath();
+                ctx.moveTo(-edgeW, -halfH);
+                ctx.lineTo(edgeW, -halfH);
+                ctx.quadraticCurveTo(waist, 0, edgeW, halfH);
+                ctx.lineTo(-edgeW, halfH);
+                ctx.quadraticCurveTo(-waist, 0, -edgeW, -halfH);
+                ctx.closePath();
+
+                ctx.fillStyle = fillColor;
+                ctx.fill();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2.4;
+                ctx.stroke();
+
+                // 中线
+                ctx.beginPath();
+                ctx.moveTo(0, -halfH + 3);
+                ctx.lineTo(0, halfH - 3);
+                ctx.strokeStyle = color + '44';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([4, 4]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // 上下内凹箭头符号
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1.9;
+                ctx.beginPath();
+                ctx.moveTo(-6, -halfH - 6);
+                ctx.lineTo(0, -halfH);
+                ctx.lineTo(6, -halfH - 6);
+                ctx.moveTo(-6, halfH + 6);
+                ctx.lineTo(0, halfH);
+                ctx.lineTo(6, halfH + 6);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            /** 绘制牛顿望远镜左侧抛物凹面主镜（开口朝右） */
+            function drawConcaveMirror(sx, cy, halfH, color) {
+                const curve = clamp(halfH * 0.24, 10, 22);
+                ctx.save();
+                ctx.translate(sx, cy);
+
+                // 镜体厚度背面
+                ctx.beginPath();
+                ctx.moveTo(curve, -halfH);
+                ctx.quadraticCurveTo(-curve * 0.25, 0, curve, halfH);
+                ctx.lineTo(curve - 14, halfH);
+                ctx.quadraticCurveTo(-curve * 0.25 - 14, 0, curve - 14, -halfH);
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+
+                // 镜背斜线阴影（表示不透光反射背面）
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
+                ctx.lineWidth = 1;
+                for (let y = -halfH + 8; y <= halfH - 8; y += 12) {
+                    const t = y / halfH;
+                    const xBack = (curve - 14) * t * t + (-curve * 0.25 - 14 + curve - 14) * 0.5 * (1 - t * t) - 2;
+                    ctx.beginPath();
+                    ctx.moveTo(xBack, y);
+                    ctx.lineTo(xBack - 7, y + 6);
+                    ctx.stroke();
+                }
+
+                // 前表面高亮镀银弧面
+                ctx.beginPath();
+                ctx.moveTo(curve, -halfH);
+                ctx.quadraticCurveTo(-curve * 0.25, 0, curve, halfH);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2.6;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            /** 绘制单段光线（支持虚线与中间方向箭头） */
+            function drawRaySegment(x1, y1, x2, y2, color, opts = {}) {
+                if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(x2) || !Number.isFinite(y2)) return;
+                const len = Math.hypot(x2 - x1, y2 - y1);
+                if (len < 0.5) return;
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = opts.width || 1.6;
+                ctx.lineCap = 'round';
+                if (opts.dashed) {
+                    ctx.setLineDash(opts.dashPattern || [5, 4]);
+                }
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                if (opts.arrow && len > 24) {
+                    const t = opts.arrowAt ?? 0.5;
+                    const ax = x1 + (x2 - x1) * t;
+                    const ay = y1 + (y2 - y1) * t;
+                    const ang = Math.atan2(y2 - y1, x2 - x1);
+                    const ah = 6.5;
+                    ctx.beginPath();
+                    ctx.moveTo(ax, ay);
+                    ctx.lineTo(ax - ah * Math.cos(ang - 0.48), ay - ah * Math.sin(ang - 0.48));
+                    ctx.moveTo(ax, ay);
+                    ctx.lineTo(ax - ah * Math.cos(ang + 0.48), ay - ah * Math.sin(ang + 0.48));
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = opts.width || 1.6;
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            /** 绘制垂直箭矢（用于物体 AB、中间实像 A′B′ 及虚像 A″B″） */
+            function drawVerticalArrow(sx, yBase, yTip, color, opts = {}) {
+                if (!Number.isFinite(sx) || !Number.isFinite(yBase) || !Number.isFinite(yTip)) return;
+                const dy = yTip - yBase;
+                const len = Math.abs(dy);
+                if (len < 1.5) return;
+                const dir = dy > 0 ? 1 : -1;
+                const headLen = Math.min(10, Math.max(5, len * 0.35));
+
+                ctx.save();
+                ctx.strokeStyle = color;
+                ctx.fillStyle = color;
+                ctx.lineWidth = opts.width || 2.6;
+                if (opts.dashed) ctx.setLineDash([5, 4]);
+
+                ctx.beginPath();
+                ctx.moveTo(sx, yBase);
+                ctx.lineTo(sx, yTip - dir * 1.5);
+                ctx.stroke();
+
+                ctx.setLineDash([]);
+                ctx.beginPath();
+                ctx.moveTo(sx, yTip);
+                ctx.lineTo(sx - headLen * 0.55, yTip - dir * headLen);
+                ctx.lineTo(sx + headLen * 0.55, yTip - dir * headLen);
+                ctx.closePath();
+                ctx.fill();
+
+                if (opts.tipLabel) {
+                    drawPillLabel(opts.tipLabel, sx, yTip + dir * 14, color, { bold: true, fontSize: 10, padX: 4, padY: 1.5 });
+                }
+                if (opts.baseLabel) {
+                    drawPillLabel(opts.baseLabel, sx, yBase - dir * 13, color, { fontSize: 9.8, padX: 3.5, padY: 1.5 });
+                }
+                ctx.restore();
+            }
+
+            /** 绘制视角圆弧与角度文字标签（自动取小弧方向） */
+            function drawAngleArc(cx, cy, r, a1, a2, color, label) {
+                if (!Number.isFinite(cx) || !Number.isFinite(cy) || r < 4) return;
+                let diff = a2 - a1;
+                while (diff <= -Math.PI) diff += Math.PI * 2;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                const anticlockwise = diff < 0;
+                const mid = a1 + diff / 2;
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, a1, a2, anticlockwise);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+
+                if (label) {
+                    const lx = cx + (r + 22) * Math.cos(mid);
+                    const ly = cy + (r + 14) * Math.sin(mid);
+                    drawPillLabel(label, lx, ly, color, { fontSize: 9.8, padX: 4, padY: 1.5, border: color + '55' });
+                }
+                ctx.restore();
+            }
+
+            /** 绘制水平工程尺寸标注线（带两端刻度与文字胶囊） */
+            function drawDimension(x1, x2, y, label, color = '#94a3b8') {
+                if (!Number.isFinite(x1) || !Number.isFinite(x2) || !Number.isFinite(y)) return;
+                const lx = Math.min(x1, x2);
+                const rx = Math.max(x1, x2);
+                if (rx - lx < 8) return;
+
+                ctx.save();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1.25;
+                ctx.globalAlpha = 0.85;
+
+                ctx.beginPath();
+                ctx.moveTo(lx, y);
+                ctx.lineTo(rx, y);
+                ctx.moveTo(lx, y - 4.5);
+                ctx.lineTo(lx, y + 4.5);
+                ctx.moveTo(rx, y - 4.5);
+                ctx.lineTo(rx, y + 4.5);
+                ctx.stroke();
+
+                const ah = 4.5;
+                ctx.beginPath();
+                ctx.moveTo(lx + ah, y - 3);
+                ctx.lineTo(lx, y);
+                ctx.lineTo(lx + ah, y + 3);
+                ctx.moveTo(rx - ah, y - 3);
+                ctx.lineTo(rx, y);
+                ctx.lineTo(rx - ah, y + 3);
+                ctx.stroke();
+
+                ctx.globalAlpha = 1;
+                if (label) {
+                    drawPillLabel(label, (lx + rx) / 2, y, color, { fontSize: 9.8, padX: 4, padY: 1.5, bg: 'rgba(7, 11, 20, 0.92)' });
+                }
+                ctx.restore();
+            }
+
+            /** 绘制简化侧视观察人眼图标（默认朝左观察，可通过 rotation 旋转） */
+            function drawEyeIcon(cx, cy, rotation = 0, scale = 1) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(rotation);
+                ctx.scale(scale, scale);
+
+                ctx.strokeStyle = '#c084fc';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(16, -12);
+                ctx.quadraticCurveTo(0, -10, -12, 0);
+                ctx.quadraticCurveTo(0, 10, 16, 12);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(-1, 0, 10, Math.PI * 0.68, Math.PI * 1.32);
+                ctx.strokeStyle = '#e9d5ff';
+                ctx.lineWidth = 1.6;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.ellipse(-9, 0, 3.2, 6, 0, 0, Math.PI * 2);
+                ctx.fillStyle = '#38bdf8';
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.ellipse(-10.2, 0, 1.5, 3.2, 0, 0, Math.PI * 2);
+                ctx.fillStyle = '#070b14';
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            /** 绘制可交互拖拽手柄小圆点 */
+            function drawDragHandle(sx, sy, color, label) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(sx, sy, 9, 0, Math.PI * 2);
+                ctx.fillStyle = color + '33';
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+                ctx.fillStyle = color;
+                ctx.fill();
+                ctx.strokeStyle = '#070b14';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                if (label) {
+                    drawPillLabel(label, sx, sy - 16, color, { fontSize: 9.2, padX: 4, padY: 1 });
+                }
+                ctx.restore();
+            }
+
+            // ------------------------- 望远镜场景渲染 -------------------------
+            /** 渲染折射式望远镜（开普勒 / 伽利略）共用光路视口 */
+            function renderRefractingTelescope(box, sol, opts = {}) {
+                const isGal = sol.type === 'galileo';
+                const compact = !!opts.compact;
+                const cy = box.y + box.h * (compact ? 0.50 : 0.49);
+
+                // 物理范围规划
+                const xStartPhys = -Math.max(foSafe(sol.fo) * 0.34, 72);
+                const xEndPhys = Math.max(sol.d, sol.fo) + Math.max(sol.fe * 1.65, 95);
+                const physW = xEndPhys - xStartPhys;
+                const padX = compact ? 36 : 44;
+
+                let scaleX = opts.scaleX || ((box.w - padX * 2) / physW);
+                let sx;
+                if (Number.isFinite(opts.alignX)) {
+                    sx = x => opts.alignX + (x - sol.xImg1) * scaleX;
+                } else {
+                    const leftPad = box.x + padX - xStartPhys * scaleX;
+                    sx = x => leftPad + x * scaleX;
+                }
+
+                // 纵轴保持适度比例确保倾角与中间像大小清晰美观
+                const maxRayY = Math.max(
+                    sol.rObj * 1.35,
+                    Math.abs(sol.yImg1) * 1.28,
+                    Math.abs(sol.rays[0].ye) * 1.15,
+                    Math.abs(sol.rays[2].ye) * 1.15
+                );
+                const availHalfH = (box.h * 0.5) - (compact ? 38 : 60);
+                const scaleY = clamp(availHalfH / Math.max(maxRayY, 20), scaleX * 0.55, scaleX * 1.65);
+                const sy = y => cy - y * scaleY;
+
+                const sxObj = sx(sol.xObj);
+                const sxEye = sx(sol.xEye);
+                const sxImg1 = sx(sol.xImg1);
+                const sxStart = Math.max(box.x + 12, sx(xStartPhys));
+                const xRightLimitPhys = Math.max(sol.d, sol.fo) + Math.max(sol.fe * 1.45, 78);
+                const sxRightEnd = Math.min(box.x + box.w - 14, sx(xRightLimitPhys));
+                const lensHalfH = clamp(sol.rObj * 1.25 * scaleY, compact ? 46 : 62, box.h * 0.36);
+
+                // 裁切至当前视口避免越界
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(box.x, box.y, box.w, box.h);
+                ctx.clip();
+
+                // 标题徽章
+                const badgeText = isGal ? '🔭 伽利略式望远镜（凸物镜 + 凹目镜）' : '🔭 开普勒式望远镜（凸物镜 + 凸目镜）';
+                drawPillLabel(badgeText, box.x + (compact ? 128 : 138), box.y + 18, isGal ? '#6ee7b7' : '#7dd3fc', {
+                    bold: true, fontSize: 10.5, border: isGal ? 'rgba(52,211,153,0.4)' : 'rgba(56,189,248,0.4)'
+                });
+
+                // 主光轴
+                drawRaySegment(box.x + 10, cy, box.x + box.w - 10, cy, COLORS.axis, { dashed: true, width: 1.2, dashPattern: [7, 5] });
+
+                // 镜筒轮廓辅助线
+                ctx.save();
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(sxObj, cy - lensHalfH - 4);
+                ctx.lineTo(sxEye, cy - lensHalfH * 0.85);
+                ctx.moveTo(sxObj, cy + lensHalfH + 4);
+                ctx.lineTo(sxEye, cy + lensHalfH * 0.85);
+                ctx.stroke();
+                ctx.restore();
+
+                // 光束填充（入瞳至物镜 -> 中间像 -> 目镜 -> 出射）
+                if (state.layers.beam) {
+                    const rTop = sol.rays[0];
+                    const rBot = sol.rays[2];
+                    const xInPhys = xStartPhys;
+                    // 入射平行光束
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.moveTo(sx(xInPhys), sy(rTop.yo - rTop.m0 * (0 - xInPhys)));
+                    ctx.lineTo(sxObj, sy(rTop.yo));
+                    ctx.lineTo(sxObj, sy(rBot.yo));
+                    ctx.lineTo(sx(xInPhys), sy(rBot.yo - rBot.m0 * (0 - xInPhys)));
+                    ctx.closePath();
+                    ctx.fillStyle = COLORS.beam;
+                    ctx.fill();
+
+                    // 物镜 -> 目镜会聚光束
+                    ctx.beginPath();
+                    ctx.moveTo(sxObj, sy(rTop.yo));
+                    ctx.lineTo(sxEye, sy(rTop.ye));
+                    ctx.lineTo(sxEye, sy(rBot.ye));
+                    ctx.lineTo(sxObj, sy(rBot.yo));
+                    ctx.closePath();
+                    ctx.fillStyle = COLORS.beam;
+                    ctx.fill();
+
+                    // 目镜出射光束
+                    const dxOut = (sxRightEnd - sxEye) / scaleX;
+                    ctx.beginPath();
+                    ctx.moveTo(sxEye, sy(rTop.ye));
+                    ctx.lineTo(sxRightEnd, sy(rTop.ye + rTop.m2 * dxOut));
+                    ctx.lineTo(sxRightEnd, sy(rBot.ye + rBot.m2 * dxOut));
+                    ctx.lineTo(sxEye, sy(rBot.ye));
+                    ctx.closePath();
+                    ctx.fillStyle = COLORS.beamOut;
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // 视角推导三角形
+                if (state.layers.geometry) {
+                    ctx.save();
+                    // 物方三角形 O1 - A' - B'
+                    ctx.beginPath();
+                    ctx.moveTo(sxObj, cy);
+                    ctx.lineTo(sxImg1, cy);
+                    ctx.lineTo(sxImg1, sy(sol.yImg1));
+                    ctx.closePath();
+                    ctx.fillStyle = 'rgba(74, 222, 128, 0.11)';
+                    ctx.fill();
+
+                    // 像方三角形 O2 - A' - B'
+                    ctx.beginPath();
+                    ctx.moveTo(sxEye, cy);
+                    ctx.lineTo(sxImg1, cy);
+                    ctx.lineTo(sxImg1, sy(sol.yImg1));
+                    ctx.closePath();
+                    ctx.fillStyle = 'rgba(251, 191, 36, 0.12)';
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // 绘制核心 3 条特征光线
+                if (state.layers.rays) {
+                    const xInPhys = xStartPhys;
+                    const dxOut = (sxRightEnd - sxEye) / scaleX;
+
+                    sol.rays.forEach((ray, idx) => {
+                        const yInStart = ray.yo - ray.m0 * (0 - xInPhys);
+                        // 1. 远物入射光线
+                        drawRaySegment(sx(xInPhys), sy(yInStart), sxObj, sy(ray.yo), ray.color, {
+                            width: idx === 1 ? 2.1 : 1.6,
+                            arrow: true, arrowAt: 0.55
+                        });
+                        // 2. 物镜到目镜之间
+                        drawRaySegment(sxObj, sy(ray.yo), sxEye, sy(ray.ye), ray.color, {
+                            width: idx === 1 ? 2.1 : 1.6,
+                            arrow: true, arrowAt: 0.55
+                        });
+                        // 伽利略式：画从凹目镜延长到虚物 A'B' 的虚线
+                        if (isGal && sol.d < sol.fo) {
+                            drawRaySegment(sxEye, sy(ray.ye), sxImg1, sy(sol.yImg1), ray.color, {
+                                dashed: true, width: 1.25, dashPattern: [4, 4]
+                            });
+                        }
+                        // 3. 目镜出射光线
+                        const yOutEnd = ray.ye + ray.m2 * dxOut;
+                        drawRaySegment(sxEye, sy(ray.ye), sxRightEnd, sy(yOutEnd), COLORS.rayOut, {
+                            width: idx === 1 ? 2.1 : 1.6,
+                            arrow: true, arrowAt: 0.62
+                        });
+
+                        // 自由调焦成虚像时，向左侧反向延长指示虚像位置
+                        if (!sol.isAfocal && sol.img2Type === 'virtual') {
+                            const xBackPhys = Math.max(xStartPhys - 120, sol.xImg2);
+                            const yBack = ray.ye + ray.m2 * (xBackPhys - sol.d);
+                            drawRaySegment(sxEye, sy(ray.ye), sx(xBackPhys), sy(yBack), COLORS.img2, {
+                                dashed: true, width: 1.2, dashPattern: [4, 4]
+                            });
+                        }
+                    });
+                }
+
+                // 画出瞳标注
+                if (state.layers.beam && Number.isFinite(sol.xExitPupil)) {
+                    const sxPupil = sx(sol.xExitPupil);
+                    if (sxPupil > box.x + 18 && sxPupil < box.x + box.w - 18) {
+                        ctx.save();
+                        ctx.strokeStyle = isGal ? '#34d399' : '#22d3ee';
+                        ctx.lineWidth = 2.2;
+                        if (isGal) ctx.setLineDash([4, 3]);
+                        const pr = Math.max(6, (sol.eyeBeamWidth * 0.5) * scaleY);
+                        ctx.beginPath();
+                        ctx.moveTo(sxPupil, cy - pr - 6);
+                        ctx.lineTo(sxPupil, cy + pr + 6);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                        drawPillLabel(isGal ? '虚出瞳（镜内）' : '实出瞳', sxPupil, cy - pr - 18, isGal ? '#34d399' : '#22d3ee', {
+                            fontSize: 9.2, padX: 4, padY: 1.5
+                        });
+                        ctx.restore();
+                    }
+                }
+
+                // 绘制物镜 L1 与目镜 L2
+                drawConvexLens(sxObj, cy, lensHalfH, COLORS.objLens, COLORS.objLensFill);
+                drawPillLabel('物镜 L₁', sxObj, cy - lensHalfH - 16, COLORS.objLens, { bold: true, fontSize: 10 });
+
+                const eyeHalfH = Math.max(compact ? 34 : 44, lensHalfH * 0.72);
+                if (isGal) {
+                    drawConcaveLens(sxEye, cy, eyeHalfH, COLORS.eyeLens, COLORS.eyeLensFill);
+                    drawPillLabel('凹目镜 L₂', sxEye, cy - eyeHalfH - 16, COLORS.eyeLens, { bold: true, fontSize: 10 });
+                } else {
+                    drawConvexLens(sxEye, cy, eyeHalfH, COLORS.eyeLens, COLORS.eyeLensFill);
+                    drawPillLabel('目镜 L₂', sxEye, cy - eyeHalfH - 16, COLORS.eyeLens, { bold: true, fontSize: 10 });
+                }
+
+                // 绘制中间像 A'B'
+                drawVerticalArrow(sxImg1, cy, sy(sol.yImg1), COLORS.img1, {
+                    dashed: isGal,
+                    width: 2.6,
+                    tipLabel: isGal ? '虚物 B′' : 'B′',
+                    baseLabel: 'A′'
+                });
+
+                // 自由调焦若虚像/实像落在可见范围内，绘出虚像 A''B'' 箭矢
+                if (!sol.isAfocal && Number.isFinite(sol.xImg2)) {
+                    const sxImg2 = sx(sol.xImg2);
+                    if (sxImg2 >= box.x + 20 && sxImg2 <= box.x + box.w - 20) {
+                        drawVerticalArrow(sxImg2, cy, sy(clamp(sol.yImg2, -maxRayY * 1.1, maxRayY * 1.1)), COLORS.img2, {
+                            dashed: sol.img2Type === 'virtual',
+                            width: 2.2,
+                            tipLabel: sol.img2Type === 'virtual' ? '虚像 B″' : '实像 B″'
+                        });
+                    } else if (sol.img2Type === 'virtual') {
+                        drawPillLabel(`← ${isGal ? '正立' : '倒立'}虚像在目镜左侧 ${fmt(Math.abs(sol.ve), 0)} mm`, box.x + 125, box.y + box.h - 20, COLORS.img2, {
+                            fontSize: 9.8, border: 'rgba(192,132,252,0.4)'
+                        });
+                    }
+                }
+
+                // 视角弧标注 (θ0, θ)
+                if (state.layers.geometry) {
+                    const aObj = Math.atan2(sy(sol.yImg1) - cy, sxImg1 - sxObj);
+                    drawAngleArc(sxObj, cy, compact ? 30 : 38, 0, aObj, COLORS.object, `θ₀=${fmt(sol.theta0Deg, 1)}°`);
+                    const aEye = isGal
+                        ? Math.atan2(sy(sol.yImg1) - cy, sxImg1 - sxEye)
+                        : Math.atan2(cy - sy(sol.yImg1), sxEye - sxImg1);
+                    drawAngleArc(sxEye, cy, compact ? 26 : 34, 0, aEye, COLORS.eyeLens, `θ=${fmt(sol.thetaOutDeg, 1)}°`);
+                }
+
+                // 焦点与镜筒工程尺寸标尺
+                if (state.layers.focal) {
+                    drawFocalPoint(sx(sol.xFoPrime), cy, 'F₀′', COLORS.objLens, true);
+                    drawFocalPoint(sx(sol.xFe), cy, isGal ? 'Fₑ(右)' : 'Fₑ', COLORS.eyeLens, false);
+                    if (!isGal && sx(sol.xFePrime) < box.x + box.w - 18) {
+                        drawFocalPoint(sx(sol.xFePrime), cy, 'Fₑ′', COLORS.eyeLens, true);
+                    }
+
+                    const dimY1 = box.y + box.h - (compact ? 30 : 40);
+                    const dimY2 = box.y + box.h - (compact ? 14 : 18);
+                    drawDimension(sxObj, sxImg1, dimY1, `f₀=${sol.fo}`, COLORS.objLens);
+                    drawDimension(sxEye, sxImg1, dimY1, `${isGal ? '|uₑ|' : 'uₑ'}=${fmt(sol.ue, 0)}`, COLORS.eyeLens);
+                    if (!compact) {
+                        drawDimension(sxObj, sxEye, dimY2, `d=${fmt(sol.d, 0)} mm`, COLORS.dimLine);
+                    }
+                }
+
+                // 观察人眼图标
+                if (state.layers.eye) {
+                    const eyeX = isGal
+                        ? Math.min(box.x + box.w - 28, sxEye + 44)
+                        : Math.min(box.x + box.w - 28, Number.isFinite(sol.xExitPupil) ? Math.max(sxEye + 46, sx(sol.xExitPupil) + 18) : sxEye + 56);
+                    drawEyeIcon(eyeX, cy, 0, compact ? 0.85 : 1.0);
+                }
+
+                // 交互拖拽手柄（非对比模式启用）
+                if (!compact) {
+                    // 1. 绿色圆点：调节入射角 θ0
+                    const xHandlePhys = -Math.max(sol.fo * 0.22, 46);
+                    const rMid = sol.rays[1];
+                    const yHandlePhys = rMid.yo - rMid.m0 * (0 - xHandlePhys);
+                    const hx = sx(xHandlePhys);
+                    const hy = sy(yHandlePhys);
+                    drawDragHandle(hx, hy, COLORS.object, '拖改 θ₀');
+                    dragTargets.push({
+                        type: 'teleTheta', x: hx, y: hy, r: 22,
+                        sxObj, cy, scaleY, xHandlePhys
+                    });
+
+                    // 2. 目镜拖拽热区
+                    dragTargets.push({
+                        type: 'teleEye', x: sxEye, y: cy, r: 30,
+                        sxObj, scaleX, fo: sol.fo, fe: sol.fe, isGal
+                    });
+                }
+
+                ctx.restore();
+            }
+
+            /** 渲染牛顿反射式望远镜（等比例坐标确保 45° 镜面真实反射） */
+            function renderNewtonViewport(box, sol, opts = {}) {
+                const compact = !!opts.compact;
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(box.x, box.y, box.w, box.h);
+                ctx.clip();
+
+                drawPillLabel('🪞 牛顿反射式望远镜（抛物凹镜 + 45° 副镜）', box.x + 150, box.y + 18, '#a5b4fc', {
+                    bold: true, fontSize: 10.5, border: 'rgba(129,140,248,0.45)'
+                });
+
+                // 物理范围（等比例 x/y，保证反射角 = 入射角）
+                const xMin = -sol.fo * 0.14;
+                const xMax = sol.fo * 1.12;
+                const yMin = -sol.rObj * 1.55;
+                const yMax = sol.yEye + Math.max(sol.fe * 1.1, 68);
+                const physW = xMax - xMin;
+                const physH = yMax - yMin;
+
+                const padX = compact ? 38 : 48;
+                const padTop = compact ? 32 : 42;
+                const padBot = compact ? 24 : 38;
+                const scale = Math.min((box.w - padX * 2) / physW, (box.h - padTop - padBot) / physH);
+
+                const originX = box.x + (box.w - physW * scale) * 0.5 - xMin * scale;
+                const originY = box.y + padTop + yMax * scale;
+                const sx = x => originX + x * scale;
+                const sy = y => originY - y * scale;
+
+                const sxMirror = sx(0);
+                const sxSec = sx(sol.s);
+                const sxFocus = sx(sol.fo);
+                const sxOpen = sx(sol.fo * 1.06);
+                const cy = sy(0);
+                const syEye = sy(sol.yEye);
+                const syImg1 = sy(sol.Lf);
+                const tubeHalfH = Math.max(sol.rObj * 1.32, 36) * scale;
+
+                // 主镜筒与侧置调焦座外壁轮廓
+                ctx.save();
+                ctx.fillStyle = 'rgba(30, 41, 59, 0.35)';
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.38)';
+                ctx.lineWidth = 2;
+                // 主镜筒（右端敞开）
+                ctx.beginPath();
+                ctx.moveTo(sxOpen, cy - tubeHalfH);
+                ctx.lineTo(sxMirror - 12, cy - tubeHalfH);
+                ctx.lineTo(sxMirror - 12, cy + tubeHalfH);
+                ctx.lineTo(sxOpen, cy + tubeHalfH);
+                ctx.stroke();
+
+                // 顶部调焦开孔与目镜筒
+                const portW = Math.max(22, sol.eyeBeamWidth * 0.9 * scale + 16);
+                ctx.beginPath();
+                ctx.moveTo(sxSec - portW, cy - tubeHalfH);
+                ctx.lineTo(sxSec - portW, syEye + 8);
+                ctx.moveTo(sxSec + portW, cy - tubeHalfH);
+                ctx.lineTo(sxSec + portW, syEye + 8);
+                ctx.stroke();
+                ctx.restore();
+
+                // 主光轴与折转副光轴
+                drawRaySegment(sxMirror - 6, cy, sxOpen + 10, cy, COLORS.axis, { dashed: true, width: 1.2, dashPattern: [6, 4] });
+                drawRaySegment(sxSec, cy, sxSec, Math.max(box.y + 16, syEye - 44), COLORS.axis, { dashed: true, width: 1.2, dashPattern: [6, 4] });
+
+                // 光束填充
+                if (state.layers.beam) {
+                    const rTop = sol.rays[0];
+                    const rBot = sol.rays[2];
+                    const xIn = sol.fo * 1.06;
+                    ctx.save();
+                    // 反射前主镜 -> 副镜
+                    ctx.beginPath();
+                    ctx.moveTo(sx(0), sy(rTop.yo));
+                    ctx.lineTo(sx(rTop.xm), sy(rTop.ym));
+                    ctx.lineTo(sx(rBot.xm), sy(rBot.ym));
+                    ctx.lineTo(sx(0), sy(rBot.yo));
+                    ctx.closePath();
+                    ctx.fillStyle = COLORS.beam;
+                    ctx.fill();
+
+                    // 副镜向上 -> 目镜
+                    ctx.beginPath();
+                    ctx.moveTo(sx(rTop.xm), sy(rTop.ym));
+                    ctx.lineTo(sx(rTop.xe), syEye);
+                    ctx.lineTo(sx(rBot.xe), syEye);
+                    ctx.lineTo(sx(rBot.xm), sy(rBot.ym));
+                    ctx.closePath();
+                    ctx.fillStyle = COLORS.beam;
+                    ctx.fill();
+
+                    // 目镜上方出射
+                    const dyOut = Math.max(18, sol.fe * 0.85);
+                    ctx.beginPath();
+                    ctx.moveTo(sx(rTop.xe), syEye);
+                    ctx.lineTo(sx(rTop.xe + rTop.mxOut * dyOut), sy(sol.yEye + dyOut));
+                    ctx.lineTo(sx(rBot.xe + rBot.mxOut * dyOut), sy(sol.yEye + dyOut));
+                    ctx.lineTo(sx(rBot.xe), syEye);
+                    ctx.closePath();
+                    ctx.fillStyle = COLORS.beamOut;
+                    ctx.fill();
+
+                    // 虚线显示若无副镜，光线自右向左射入
+                    ctx.beginPath();
+                    ctx.moveTo(sx(xIn), sy(rTop.yo + sol.mIn * xIn));
+                    ctx.lineTo(sx(0), sy(rTop.yo));
+                    ctx.lineTo(sx(0), sy(rBot.yo));
+                    ctx.lineTo(sx(xIn), sy(rBot.yo + sol.mIn * xIn));
+                    ctx.closePath();
+                    ctx.fillStyle = 'rgba(74, 222, 128, 0.06)';
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // 绘制光线路径
+                if (state.layers.rays) {
+                    const xIn = sol.fo * 1.06;
+                    const dyOut = Math.max(18, sol.fe * 0.85);
+                    sol.rays.forEach((ray, idx) => {
+                        // 1. 自右向左射向凹面主镜
+                        const yIn = ray.yo + sol.mIn * xIn;
+                        drawRaySegment(sx(xIn), sy(yIn), sx(0), sy(ray.yo), ray.color, {
+                            width: idx === 1 ? 1.9 : 1.4,
+                            arrow: true, arrowAt: 0.35
+                        });
+                        // 2. 经主镜反射向右射向 45° 副镜
+                        drawRaySegment(sx(0), sy(ray.yo), sx(ray.xm), sy(ray.ym), ray.color, {
+                            width: idx === 1 ? 2.0 : 1.5,
+                            arrow: true, arrowAt: 0.52
+                        });
+                        // 虚线延长至未折转主焦点 F0
+                        drawRaySegment(sx(ray.xm), sy(ray.ym), sxFocus, sy(ray.yo + ray.m1 * sol.fo), ray.color, {
+                            dashed: true, width: 1.0, dashPattern: [3, 4]
+                        });
+                        // 3. 经副镜折转向上射向侧置目镜
+                        drawRaySegment(sx(ray.xm), sy(ray.ym), sx(ray.xe), syEye, ray.color, {
+                            width: idx === 1 ? 2.0 : 1.5,
+                            arrow: true, arrowAt: 0.55
+                        });
+                        // 4. 经侧置目镜向上出射
+                        drawRaySegment(sx(ray.xe), syEye, sx(ray.xe + ray.mxOut * dyOut), sy(sol.yEye + dyOut), COLORS.rayOut, {
+                            width: idx === 1 ? 2.0 : 1.5,
+                            arrow: true, arrowAt: 0.65
+                        });
+                    });
+                }
+
+                // 凹面主镜 M1
+                drawConcaveMirror(sxMirror, cy, tubeHalfH * 0.96, COLORS.objLens);
+                drawPillLabel('凹面主镜 M₁', sxMirror + 6, cy + tubeHalfH + 16, COLORS.objLens, { bold: true, fontSize: 9.8 });
+
+                // 45° 平面副镜（根据光线撞击范围自适应绘制）
+                const minYM = Math.min(...sol.rays.map(r => r.ym), -12);
+                const maxYM = Math.max(...sol.rays.map(r => r.ym), 12);
+                const mSpan = Math.max(Math.abs(minYM), Math.abs(maxYM)) + 7;
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(sx(sol.s - mSpan), sy(-mSpan));
+                ctx.lineTo(sx(sol.s + mSpan), sy(mSpan));
+                ctx.strokeStyle = COLORS.mirror;
+                ctx.lineWidth = 4;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+                ctx.restore();
+                drawPillLabel('45° 副镜', sxSec + 28, cy + 20, COLORS.mirror, { fontSize: 9.5 });
+
+                // 侧置水平凸目镜 L2
+                const eyeHalfW = Math.max(24, sol.eyeBeamWidth * 0.9 * scale + 12);
+                drawConvexLens(sxSec, syEye, eyeHalfW, COLORS.eyeLens, COLORS.eyeLensFill, true);
+                drawPillLabel('侧置目镜 L₂', sxSec + eyeHalfW + 38, syEye, COLORS.eyeLens, { bold: true, fontSize: 9.8 });
+
+                // 折转后中间实像 A'B'（水平画箭矢）
+                const sxImgTip = sx(sol.s + sol.xImg1Offset);
+                drawRaySegment(sxSec, syImg1, sxImgTip, syImg1, COLORS.img1, { width: 2.6, arrow: true, arrowAt: 0.95 });
+                drawPillLabel('A′B′', sxImgTip - 18, syImg1 + 12, COLORS.img1, { bold: true, fontSize: 9.5 });
+
+                // 焦点与尺寸标尺
+                if (state.layers.focal) {
+                    drawFocalPoint(sxFocus, cy, '未折转 F₀', COLORS.objLens, true);
+                    drawFocalPoint(sxSec, sy(sol.yEye - sol.fe), 'Fₑ', COLORS.eyeLens, false);
+                    drawDimension(sxMirror, sxFocus, box.y + box.h - 16, `f₀=${sol.fo} mm`, COLORS.objLens);
+                    drawDimension(sxMirror, sxSec, cy + tubeHalfH + 34, `s=${sol.s}`, COLORS.mirror);
+                }
+
+                // 观察人眼（位于侧置目镜上方，向下看）
+                if (state.layers.eye) {
+                    drawEyeIcon(sxSec, Math.max(box.y + 18, syEye - 36), -Math.PI / 2, compact ? 0.8 : 0.95);
+                }
+
+                // 交互拖拽热区
+                if (!compact) {
+                    const xHandlePhys = sol.fo * 0.92;
+                    const yHandlePhys = sol.rays[1].yo + sol.mIn * xHandlePhys;
+                    const hx = sx(xHandlePhys);
+                    const hy = sy(yHandlePhys);
+                    drawDragHandle(hx, hy, COLORS.object, '拖改 θ₀');
+                    dragTargets.push({
+                        type: 'newtonTheta', x: hx, y: hy, r: 22,
+                        sxMirror, cy, scale, xHandlePhys
+                    });
+
+                    dragTargets.push({
+                        type: 'newtonEye', x: sxSec, y: syEye, r: 30,
+                        originY, scale, fo: sol.fo, fe: sol.fe, s: sol.s, Lf: sol.Lf
+                    });
+                }
+
+                ctx.restore();
+            }
+
+            /** 望远镜总渲染入口 */
+            function renderTelescopeViewport(box, sol, opts = {}) {
+                if (sol.type === 'newton') {
+                    renderNewtonViewport(box, sol, opts);
+                } else {
+                    renderRefractingTelescope(box, sol, opts);
+                }
+            }
+
+            function foSafe(v) {
+                return Math.max(40, v || 100);
+            }
+
+            // ------------------------- 显微镜场景渲染 -------------------------
+            function renderMicroscopeViewport(box, sol, opts = {}) {
+                const compact = !!opts.compact;
+                const cy = box.y + box.h * (compact ? 0.50 : 0.49);
+
+                const xStartPhys = -Math.max(sol.uo * 1.6, sol.fo * 2.4, 52);
+                const xEndPhys = sol.d + Math.max(sol.fe * 1.55, 76);
+                const physW = xEndPhys - xStartPhys;
+                const padX = compact ? 36 : 44;
+
+                const scaleX = opts.scaleX || ((box.w - padX * 2) / physW);
+                let sx;
+                if (Number.isFinite(opts.alignX)) {
+                    sx = x => opts.alignX + (x - sol.xImg1) * scaleX;
+                } else {
+                    const leftPad = box.x + padX - xStartPhys * scaleX;
+                    sx = x => leftPad + x * scaleX;
+                }
+
+                const maxRayY = Math.max(sol.maxObjY * 1.25, sol.maxEyeY * 1.15, sol.h1 * 1.25, 16);
+                const availHalfH = (box.h * 0.5) - (compact ? 38 : 60);
+                const scaleY = clamp(availHalfH / maxRayY, scaleX * 0.9, scaleX * 3.0);
+                const sy = y => cy - y * scaleY;
+
+                const sxObject = sx(sol.xObject);
+                const sxObj = sx(sol.xObj);
+                const sxImg1 = sx(sol.xImg1);
+                const sxEye = sx(sol.xEye);
+                const sxRightEnd = Math.min(box.x + box.w - 14, sx(xEndPhys));
+                const objLensHalfH = clamp(sol.maxObjY * 1.28 * scaleY, compact ? 42 : 54, box.h * 0.34);
+                const eyeLensHalfH = clamp(Math.max(sol.maxEyeY, sol.h1) * 1.15 * scaleY, compact ? 46 : 60, box.h * 0.38);
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(box.x, box.y, box.w, box.h);
+                ctx.clip();
+
+                drawPillLabel('🔬 光学显微镜（短焦物镜 + 凸目镜二次放大）', box.x + 150, box.y + 18, '#fcd34d', {
+                    bold: true, fontSize: 10.5, border: 'rgba(251,191,36,0.4)'
+                });
+
+                // 主光轴
+                drawRaySegment(box.x + 10, cy, box.x + box.w - 10, cy, COLORS.axis, { dashed: true, width: 1.2, dashPattern: [7, 5] });
+
+                // 光束填充
+                if (state.layers.beam) {
+                    const r1 = sol.rays[0];
+                    const r3 = sol.rays[2];
+                    const dxOut = (sxRightEnd - sxEye) / scaleX;
+                    ctx.save();
+                    // 标本到物镜发散光束
+                    ctx.beginPath();
+                    ctx.moveTo(sxObject, sy(sol.h0));
+                    ctx.lineTo(sxObj, sy(r1.yo));
+                    ctx.lineTo(sxObj, sy(r3.yo));
+                    ctx.closePath();
+                    ctx.fillStyle = COLORS.beam;
+                    ctx.fill();
+                    // 物镜到目镜
+                    ctx.beginPath();
+                    ctx.moveTo(sxObj, sy(r1.yo));
+                    ctx.lineTo(sxEye, sy(r1.ye));
+                    ctx.lineTo(sxEye, sy(r3.ye));
+                    ctx.lineTo(sxObj, sy(r3.yo));
+                    ctx.closePath();
+                    ctx.fillStyle = COLORS.beam;
+                    ctx.fill();
+                    // 目镜出射
+                    ctx.beginPath();
+                    ctx.moveTo(sxEye, sy(r1.ye));
+                    ctx.lineTo(sxRightEnd, sy(r1.ye + r1.m2 * dxOut));
+                    ctx.lineTo(sxRightEnd, sy(r3.ye + r3.m2 * dxOut));
+                    ctx.lineTo(sxEye, sy(r3.ye));
+                    ctx.closePath();
+                    ctx.fillStyle = COLORS.beamOut;
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // 视角三角形
+                if (state.layers.geometry) {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.moveTo(sxEye, cy);
+                    ctx.lineTo(sxImg1, cy);
+                    ctx.lineTo(sxImg1, sy(sol.yImg1));
+                    ctx.closePath();
+                    ctx.fillStyle = 'rgba(251, 191, 36, 0.12)';
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // 绘制 3 条特征光线
+                if (state.layers.rays) {
+                    const dxOut = (sxRightEnd - sxEye) / scaleX;
+                    sol.rays.forEach((ray, idx) => {
+                        drawRaySegment(sxObject, sy(sol.h0), sxObj, sy(ray.yo), ray.color, {
+                            width: idx === 1 ? 2.0 : 1.5, arrow: true, arrowAt: 0.55
+                        });
+                        drawRaySegment(sxObj, sy(ray.yo), sxEye, sy(ray.ye), ray.color, {
+                            width: idx === 1 ? 2.0 : 1.5, arrow: true, arrowAt: 0.58
+                        });
+                        drawRaySegment(sxEye, sy(ray.ye), sxRightEnd, sy(ray.ye + ray.m2 * dxOut), COLORS.rayOut, {
+                            width: idx === 1 ? 2.0 : 1.5, arrow: true, arrowAt: 0.62
+                        });
+
+                        // 若形成虚像，反向虚线延长
+                        if (!sol.isAfocal && sol.img2Type === 'virtual') {
+                            const xBackPhys = Math.max(xStartPhys - 40, sol.xImg2);
+                            drawRaySegment(sxEye, sy(ray.ye), sx(xBackPhys), sy(ray.ye + ray.m2 * (xBackPhys - sol.d)), COLORS.img2, {
+                                dashed: true, width: 1.2, dashPattern: [4, 4]
+                            });
+                        }
+                    });
+                }
+
+                // 绘制透镜
+                drawConvexLens(sxObj, cy, objLensHalfH, COLORS.objLens, COLORS.objLensFill);
+                drawPillLabel('物镜 L₁', sxObj, cy - objLensHalfH - 16, COLORS.objLens, { bold: true, fontSize: 10 });
+
+                drawConvexLens(sxEye, cy, eyeLensHalfH, COLORS.eyeLens, COLORS.eyeLensFill);
+                drawPillLabel('目镜 L₂', sxEye, cy - eyeLensHalfH - 16, COLORS.eyeLens, { bold: true, fontSize: 10 });
+
+                // 绘制标本 AB 与中间实像 A'B'
+                drawVerticalArrow(sxObject, cy, sy(sol.h0), COLORS.object, { width: 2.8, tipLabel: 'B', baseLabel: 'A' });
+                drawVerticalArrow(sxImg1, cy, sy(sol.yImg1), COLORS.img1, { width: 2.6, tipLabel: 'B′', baseLabel: 'A′' });
+
+                // 绘制最终虚像或远方提示
+                if (!sol.isAfocal && Number.isFinite(sol.xImg2)) {
+                    const sxImg2 = sx(sol.xImg2);
+                    if (sxImg2 >= box.x + 20 && sxImg2 <= box.x + box.w - 20) {
+                        const clampedY = clamp(sol.yImg2, -maxRayY * 1.15, maxRayY * 1.15);
+                        drawVerticalArrow(sxImg2, cy, sy(clampedY), COLORS.img2, {
+                            dashed: sol.img2Type === 'virtual',
+                            width: 2.3,
+                            tipLabel: sol.img2Type === 'virtual' ? '虚像 B″' : '实像 B″'
+                        });
+                    } else if (sol.img2Type === 'virtual') {
+                        drawPillLabel(`← 倒立虚像 A″B″ 在目镜左侧 ${fmt(Math.abs(sol.ve), 0)} mm`, box.x + 148, box.y + box.h - (compact ? 16 : 58), COLORS.img2, {
+                            fontSize: 9.6, border: 'rgba(192,132,252,0.4)'
+                        });
+                    }
+                }
+
+                // 像方视角弧 θ
+                if (state.layers.geometry) {
+                    const aEye = Math.atan2(cy - sy(sol.yImg1), sxEye - sxImg1);
+                    drawAngleArc(sxEye, cy, compact ? 24 : 34, 0, aEye, COLORS.eyeLens, `θ=${fmt(sol.thetaOutDeg, 1)}°`);
+                }
+
+                // 焦点与尺寸标尺
+                if (state.layers.focal) {
+                    drawFocalPoint(sx(sol.x2Fo), cy, '2F₀', COLORS.objLens, true);
+                    drawFocalPoint(sx(sol.xFo), cy, 'F₀', COLORS.objLens, false);
+                    drawFocalPoint(sx(sol.xFoPrime), cy, 'F₀′', COLORS.objLens, true);
+                    drawFocalPoint(sx(sol.xFe), cy, 'Fₑ', COLORS.eyeLens, false);
+                    if (sx(sol.xFePrime) < box.x + box.w - 18) {
+                        drawFocalPoint(sx(sol.xFePrime), cy, 'Fₑ′', COLORS.eyeLens, true);
+                    }
+
+                    const dimY1 = box.y + box.h - (compact ? 30 : 40);
+                    const dimY2 = box.y + box.h - (compact ? 14 : 18);
+                    drawDimension(sxObject, sxObj, dimY1, `u₀=${fmt(sol.uo, 0)}`, COLORS.object);
+                    drawDimension(sx(sol.xFoPrime), sxImg1, dimY1, `L=${fmt(sol.L, 0)}`, COLORS.img1);
+                    drawDimension(sxImg1, sxEye, dimY1, `uₑ=${fmt(sol.ue, 0)}`, COLORS.eyeLens);
+                    if (!compact) {
+                        drawDimension(sxObj, sxEye, dimY2, `镜筒长 d=${fmt(sol.d, 0)} mm`, COLORS.dimLine);
+                    }
+                }
+
+                // 观察人眼
+                if (state.layers.eye) {
+                    drawEyeIcon(Math.min(box.x + box.w - 28, sxEye + 50), cy, 0, compact ? 0.85 : 1.0);
+                }
+
+                // 交互拖拽手柄（非对比模式启用）
+                if (!compact) {
+                    drawDragHandle(sxObject, sy(sol.h0), COLORS.object, '拖改 AB');
+                    dragTargets.push({
+                        type: 'microObj', x: sxObject, y: sy(sol.h0), r: 28,
+                        sxObj, cy, scaleX, scaleY, fo: sol.fo
+                    });
+                    dragTargets.push({
+                        type: 'microEye', x: sxEye, y: cy, r: 28,
+                        sxObj, scaleX, vo: sol.vo, fe: sol.fe
+                    });
+                }
+
+                ctx.restore();
+            }
+
+            /** 同屏结构对比模式：上下分屏显示当前望远镜与显微镜 */
+            function renderCompareScene(w, h, teleSol, microSol) {
+                const halfH = Math.floor(h / 2);
+
+                // 中央分割线
+                ctx.save();
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(0, halfH);
+                ctx.lineTo(w, halfH);
+                ctx.stroke();
+                ctx.restore();
+
+                const isNewton = teleSol.type === 'newton';
+                if (!isNewton) {
+                    // 折射式望远镜与显微镜垂直对齐中间像 A'B'
+                    const alignX = w * 0.62;
+                    renderTelescopeViewport({ x: 0, y: 0, w, h: halfH }, teleSol, { compact: true, alignX });
+                    renderMicroscopeViewport({ x: 0, y: halfH, w, h: h - halfH }, microSol, { compact: true, alignX });
+
+                    // 中间像垂直对齐参考虚线
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(251, 113, 133, 0.55)';
+                    ctx.lineWidth = 1.5;
+                    ctx.setLineDash([5, 5]);
+                    ctx.beginPath();
+                    ctx.moveTo(alignX, 24);
+                    ctx.lineTo(alignX, h - 24);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    ctx.restore();
+
+                    drawPillLabel('↕ 中间像 A′B′ 垂直对齐 · 右侧目镜放大区原理相同', alignX, halfH, '#fda4af', {
+                        bold: true, fontSize: 10.2, border: 'rgba(251,113,133,0.45)'
+                    });
+                } else {
+                    renderTelescopeViewport({ x: 0, y: 0, w, h: halfH }, teleSol, { compact: true });
+                    renderMicroscopeViewport({ x: 0, y: halfH, w, h: h - halfH }, microSol, { compact: true });
+                    drawPillLabel('牛顿式侧方目镜同样将 A′B′ 置于 Fₑ 处作为放大镜使用', w / 2, halfH, '#a5b4fc', { bold: true, fontSize: 10.5, border: 'rgba(129,140,248,0.45)' });
+                }
+            }
+
+            // ------------------------- 遥测面板与对照表刷新 -------------------------
+            function updateTelemetryAndTable(teleSol, microSol) {
+                // 同步计算三种望远镜的参考值用于 5 列对比表
+                const kRef = solveKeplerTelescope(state.tele);
+                const gRef = solveGalileoTelescope(state.tele);
+                const nRef = solveNewtonTelescope(state.tele);
+
+                document.getElementById('tblTeleF').textContent = `当前：${kRef.fo} / ${kRef.fe} mm`;
+                document.getElementById('tblTeleD').textContent = `(${fmt(kRef.fo + kRef.fe, 0)} mm)`;
+                document.getElementById('tblTeleM').textContent = `当前：${fmt(-kRef.fo / kRef.fe, 2)}×`;
+
+                document.getElementById('tblGalF').textContent = `当前：${gRef.fo} / −${gRef.fe} mm`;
+                document.getElementById('tblGalD').textContent = `(${fmt(gRef.fo - gRef.fe, 0)} mm)`;
+                document.getElementById('tblGalM').textContent = `当前：+${fmt(gRef.fo / gRef.fe, 2)}×`;
+
+                document.getElementById('tblNewtF').textContent = `当前：${nRef.fo} / ${nRef.fe} mm`;
+                document.getElementById('tblNewtD').textContent = `(折转后 ${fmt(nRef.s, 0)}+${fmt(nRef.Lf + nRef.fe, 0)})`;
+                document.getElementById('tblNewtM').textContent = `当前：${fmt(-nRef.fo / nRef.fe, 2)}×`;
+
+                document.getElementById('tblMicroF').textContent = `当前：${microSol.fo} / ${microSol.fe} mm`;
+                document.getElementById('tblMicroD').textContent = `(${fmt(microSol.d, 1)} mm)`;
+                document.getElementById('tblMicroM').textContent = `当前：${fmt(microSol.M_total, 2)}×`;
+
+                if (state.mode === 'telescope' || state.mode === 'compare') {
+                    const isGal = teleSol.type === 'galileo';
+                    const isNewt = teleSol.type === 'newton';
+                    telemetryTag.textContent = isGal ? '伽利略式' : (isNewt ? '牛顿反射式' : '开普勒式');
+                    telemetryTag.className = 'text-[11px] px-2 py-0.5 rounded-full border ' + (
+                        isGal ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30'
+                              : (isNewt ? 'bg-indigo-500/15 text-indigo-300 border-indigo-400/30'
+                                        : 'bg-sky-500/15 text-sky-300 border-sky-400/30')
+                    );
+
+                    const exitLabel = teleSol.isAfocal
+                        ? '平行光出射 (虚像在 ∞)'
+                        : (teleSol.img2Type === 'virtual' ? `虚像 vₑ = ${fmt(teleSol.ve, 1)} mm` : `实像 vₑ = +${fmt(teleSol.ve, 1)} mm`);
+
+                    const signChar = isGal ? '+' : '−';
+                    const formulaM = isGal
+                        ? `M = + ${frac('tan θ', 'tan θ₀')} = + ${frac('h′ / |uₑ|', 'h′ / f₀')} = + ${frac('f₀', '|uₑ|')}`
+                        : `M = − ${frac('tan θ', 'tan θ₀')} = − ${frac('h′ / uₑ', 'h′ / f₀')} = − ${frac('f₀', 'uₑ')}`;
+                    const mColor = isGal ? 'text-emerald-300' : (isNewt ? 'text-indigo-300' : 'text-sky-300');
+                    const mDisp = (teleSol.M_tan > 0 ? '+' : '') + fmt(teleSol.M_tan, 2) + '×';
+                    const imgNature = isGal ? '正立虚像 · 镜内虚出瞳' : (isNewt ? '倒立虚像 · 无色差侧视' : '倒立虚像 · 镜外实出瞳');
+
+                    telemetryBody.innerHTML = `
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="bg-slate-900/75 rounded-lg p-2.5 border border-slate-800">
+                                <div class="text-[11px] text-slate-400">${isGal ? '虚物高度 |h′|' : '中间实像高 |h′|'}</div>
+                                <div class="font-mono-math text-rose-300 font-semibold text-sm">${fmt(teleSol.h1, 2)} mm</div>
+                                <div class="text-[10px] text-slate-500">h′ = f₀·tanθ₀</div>
+                            </div>
+                            <div class="bg-slate-900/75 rounded-lg p-2.5 border border-slate-800">
+                                <div class="text-[11px] text-slate-400">出射像方视角 θ</div>
+                                <div class="font-mono-math text-amber-300 font-semibold text-sm">${fmt(teleSol.thetaOutDeg, 2)}°</div>
+                                <div class="text-[10px] text-slate-500">${exitLabel}</div>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-950/75 rounded-xl p-3 border border-slate-800 font-mono-math text-center leading-loose">
+                            <div class="text-[11px] text-slate-400 mb-1 font-sans">视角放大率推导（正切比精确式）</div>
+                            <div>${formulaM}</div>
+                            <div class="mt-1.5 text-sm">
+                                = ${signChar} ${frac(fmt(teleSol.fo, 0), fmt(teleSol.ue, 1))} = <span class="${mColor} font-bold text-base">${mDisp}</span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col gap-1.5 text-[11.5px] bg-slate-900/60 rounded-lg p-2.5 border border-slate-800/80">
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">成像性质与出瞳：</span>
+                                <span class="text-slate-200 font-medium">${imgNature}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">真实角度比 θ / θ₀：</span>
+                                <span class="font-mono-math text-slate-200">${(teleSol.M_angle > 0 ? '+' : '') + fmt(teleSol.M_angle, 2)}× <span class="text-amber-300">(误差 ${fmt(teleSol.approxErrPct, 2)}%)</span></span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">光束压缩比 (入瞳/出瞳)：</span>
+                                <span class="font-mono-math text-emerald-300">${fmt(teleSol.objBeamWidth / Math.max(teleSol.eyeBeamWidth, 0.01), 2)} : 1</span>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    telemetryTag.textContent = '显微镜';
+                    telemetryTag.className = 'text-[11px] px-2 py-0.5 rounded-full border bg-amber-500/15 text-amber-300 border-amber-400/30';
+
+                    const modeDesc = state.micro.focusMode === 'afocal'
+                        ? '放松眼 (vₑ = ∞)'
+                        : (state.micro.focusMode === 'nearpoint'
+                            ? `明视距离 (vₑ = −${microSol.D} mm)`
+                            : (microSol.img2Type === 'virtual'
+                                ? `自由调焦 (虚像 vₑ = ${fmt(microSol.ve, 0)} mm)`
+                                : `自由调焦 (实像 vₑ = +${fmt(microSol.ve, 0)} mm)`));
+
+                    const eyeFormula = state.micro.focusMode === 'afocal'
+                        ? frac('D', 'fₑ')
+                        : (state.micro.focusMode === 'nearpoint'
+                            ? `(${frac('D', 'fₑ')} + 1)`
+                            : frac('D', 'uₑ'));
+
+                    telemetryBody.innerHTML = `
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="bg-slate-900/75 rounded-lg p-2.5 border border-slate-800">
+                                <div class="text-[11px] text-slate-400">物镜实像高 |h′|</div>
+                                <div class="font-mono-math text-rose-300 font-semibold text-sm">${fmt(microSol.h1, 2)} mm</div>
+                                <div class="text-[10px] text-slate-500">|β₀| = v₀/u₀ = ${fmt(Math.abs(microSol.beta0), 2)}×</div>
+                            </div>
+                            <div class="bg-slate-900/75 rounded-lg p-2.5 border border-slate-800">
+                                <div class="text-[11px] text-slate-400">目镜视角放大率 Γₑ</div>
+                                <div class="font-mono-math text-amber-300 font-semibold text-sm">${fmt(microSol.Gamma_e, 2)}×</div>
+                                <div class="text-[10px] text-slate-500">${modeDesc}</div>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-950/75 rounded-xl p-3 border border-slate-800 font-mono-math text-center leading-loose">
+                            <div class="text-[11px] text-slate-400 mb-1 font-sans">两级接力放大率公式推导</div>
+                            <div>M = − ${frac('v₀', 'u₀')} · ${eyeFormula} = − ${frac('L', 'f₀')} · ${frac('D', 'uₑ')}</div>
+                            <div class="mt-1.5 text-sm">
+                                = − ${frac(fmt(microSol.L, 1), fmt(microSol.fo, 0))} · ${frac(fmt(microSol.D, 0), fmt(microSol.ue, 1))} = <span class="text-amber-300 font-bold text-base">${fmt(microSol.M_total, 2)}×</span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col gap-1.5 text-[11.5px] bg-slate-900/60 rounded-lg p-2.5 border border-slate-800/80">
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">物镜像距 v₀ / 光学筒长 L：</span>
+                                <span class="font-mono-math text-slate-200">${fmt(microSol.vo, 1)} mm / ${fmt(microSol.L, 1)} mm</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">恒等校验 −(L/f₀)·(D/uₑ)：</span>
+                                <span class="font-mono-math text-emerald-300">${fmt(microSol.M_formula_check, 2)}×</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">最终像方视角 θ / 裸眼基准 θ₀：</span>
+                                <span class="font-mono-math text-slate-200">${fmt(microSol.thetaOutDeg, 1)}° / ${fmt(microSol.theta0Deg, 2)}°</span>
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+
+            // ------------------------- 主渲染循环 -------------------------
+            function render() {
+                try {
+                    const rect = canvasWrapper.getBoundingClientRect();
+                    const w = Math.max(300, Math.floor(rect.width));
+                    const h = Math.max(260, Math.floor(rect.height));
+                    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+                    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+                        canvas.width = Math.round(w * dpr);
+                        canvas.height = Math.round(h * dpr);
+                    }
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    ctx.clearRect(0, 0, w, h);
+
+                    // 绘制实验台背景网格
+                    ctx.save();
+                    ctx.strokeStyle = COLORS.grid;
+                    ctx.lineWidth = 1;
+                    const step = 32;
+                    ctx.beginPath();
+                    for (let gx = step; gx < w; gx += step) {
+                        ctx.moveTo(gx, 0);
+                        ctx.lineTo(gx, h);
+                    }
+                    for (let gy = step; gy < h; gy += step) {
+                        ctx.moveTo(0, gy);
+                        ctx.lineTo(w, gy);
+                    }
+                    ctx.stroke();
+                    ctx.restore();
+
+                    // 清空交互拖拽热区
+                    dragTargets = [];
+
+                    const teleSol = solveTelescope(state.tele);
+                    const microSol = solveMicroscope(state.micro);
+
+                    if (state.mode === 'telescope') {
+                        renderTelescopeViewport({ x: 0, y: 0, w, h }, teleSol, {});
+                        if (teleSol.type === 'galileo') {
+                            if (teleSol.img2Type === 'real') {
+                                showBadge('注意：目镜距物镜超过无焦位置 (d > f₀−|fₑ|)，出射光已变为会聚倒立实像！', 'rose');
+                            } else if (!teleSol.isAfocal) {
+                                showBadge(`自由调焦状态：正立虚像位于目镜左侧 ${fmt(Math.abs(teleSol.ve), 0)} mm 处`, 'amber');
+                            } else {
+                                showBadge('伽利略正像无焦状态：凹目镜在实像形成前截住光线，出瞳落在镜内（视场较窄）', 'emerald');
+                            }
+                        } else if (teleSol.type === 'newton') {
+                            if (teleSol.img2Type === 'real') {
+                                showBadge('注意：侧置目镜拉得过远 (uₑ > fₑ)，已成倒立实像！', 'rose');
+                            } else if (!teleSol.isAfocal) {
+                                showBadge(`自由调焦状态：虚像位于侧置目镜下方 ${fmt(Math.abs(teleSol.ve), 0)} mm 处`, 'amber');
+                            } else {
+                                showBadge('牛顿反射无焦状态：反射光路无色差，总光程 d = f₀ + fₑ', 'emerald');
+                            }
+                        } else {
+                            if (teleSol.img2Type === 'real') {
+                                showBadge('注意：当前目镜拉得过远 (uₑ > fₑ)，已超过放大镜工作范围，成倒立实像！', 'rose');
+                            } else if (!teleSol.isAfocal) {
+                                showBadge(`自由调焦状态：虚像位于目镜左侧 ${fmt(Math.abs(teleSol.ve), 0)} mm 处（眼睛需调节晶状体观看）`, 'amber');
+                            } else {
+                                showBadge('');
+                            }
+                        }
+                    } else if (state.mode === 'microscope') {
+                        renderMicroscopeViewport({ x: 0, y: 0, w, h }, microSol, {});
+                        if (microSol.img2Type === 'real') {
+                            showBadge('注意：目镜拉得过远 (uₑ > fₑ)，已超出目镜放大范围，变为倒立实像！', 'rose');
+                        } else if (state.micro.focusMode === 'nearpoint') {
+                            showBadge(`明视距离观察：最终倒立虚像落在目镜左侧 −${microSol.D} mm 处，放大率额外 +1`, 'emerald');
+                        } else if (state.micro.focusMode === 'free' && !microSol.isAfocal) {
+                            showBadge(`自由调焦状态：虚像位于目镜左侧 ${fmt(Math.abs(microSol.ve), 0)} mm 处`, 'amber');
+                        } else {
+                            showBadge('');
+                        }
+                    } else {
+                        renderCompareScene(w, h, teleSol, microSol);
+                        showBadge('');
+                    }
+
+                    updateTelemetryAndTable(teleSol, microSol);
+                } catch (err) {
+                    console.error('渲染出错:', err);
+                    showBadge('渲染出现异常：' + err.message, 'rose');
+                }
+            }
+
+            // ------------------------- UI 状态同步与事件绑定 -------------------------
+            function syncControlsUI() {
+                // 模式按钮高亮
+                document.querySelectorAll('#modeTabs .tab-btn').forEach(btn => {
+                    btn.classList.remove('active', 'active-amber', 'active-violet');
+                    if (btn.dataset.mode === state.mode) {
+                        if (state.mode === 'telescope') btn.classList.add('active');
+                        else if (state.mode === 'microscope') btn.classList.add('active-amber');
+                        else btn.classList.add('active-violet');
+                    }
+                });
+
+                panelTelescope.classList.toggle('hidden', state.mode === 'microscope');
+                panelMicroscope.classList.toggle('hidden', state.mode !== 'microscope');
+                compareCallout.classList.toggle('hidden', state.mode !== 'compare');
+
+                // 望远镜类型按钮高亮及动态文本
+                document.querySelectorAll('#teleTypeTabs .tele-type-btn').forEach(btn => {
+                    btn.classList.toggle('active', btn.dataset.teleType === state.tele.type);
+                });
+
+                const tType = state.tele.type;
+                if (tType === 'galileo') {
+                    telePanelTitle.innerHTML = '<span>🔭</span><span>伽利略式望远镜参数</span>';
+                    teleRatioBadge.textContent = 'f₀ > |fₑ|, fₑ < 0';
+                    teleFoLabel.innerHTML = '凸物镜焦距 (<strong class="text-sky-400">f₀</strong>)';
+                    teleFeLabel.innerHTML = '凹目镜焦距 (<strong class="text-amber-400">−|fₑ|</strong>)';
+                    teleFocusAfocalBtn.textContent = '正常无焦 (d = f₀−|fₑ|)';
+                    teleFocusFreeBtn.textContent = '自由调节镜筒长 d';
+                    teleTubeLabel.innerHTML = '镜筒间距 (<strong class="text-purple-400">d</strong>)';
+                    btnTeleSnap.textContent = '对齐虚焦点';
+                } else if (tType === 'newton') {
+                    telePanelTitle.innerHTML = '<span>🪞</span><span>牛顿反射式望远镜参数</span>';
+                    teleRatioBadge.textContent = '凹镜 f₀ > fₑ';
+                    teleFoLabel.innerHTML = '主凹面镜焦距 (<strong class="text-sky-400">f₀</strong>)';
+                    teleFeLabel.innerHTML = '侧置目镜焦距 (<strong class="text-amber-400">fₑ</strong>)';
+                    teleFocusAfocalBtn.textContent = '正常无焦 (光程=f₀+fₑ)';
+                    teleFocusFreeBtn.textContent = '自由调节折算光程 d';
+                    teleTubeLabel.innerHTML = '总折算光程 (<strong class="text-purple-400">d</strong>)';
+                    btnTeleSnap.textContent = '对齐主焦点';
+                } else {
+                    telePanelTitle.innerHTML = '<span>🔭</span><span>开普勒式望远镜参数</span>';
+                    teleRatioBadge.textContent = 'f₀ > fₑ > 0';
+                    teleFoLabel.innerHTML = '物镜焦距 (<strong class="text-sky-400">f₀</strong>)';
+                    teleFeLabel.innerHTML = '目镜焦距 (<strong class="text-amber-400">fₑ</strong>)';
+                    teleFocusAfocalBtn.textContent = '正常无焦 (d = f₀+fₑ)';
+                    teleFocusFreeBtn.textContent = '自由调节镜筒长 d';
+                    teleTubeLabel.innerHTML = '镜筒间距 (<strong class="text-purple-400">d</strong>)';
+                    btnTeleSnap.textContent = '对齐焦点';
+                }
+
+                if (state.mode === 'telescope') {
+                    if (tType === 'newton') {
+                        canvasHint.textContent = '提示：上下拖动侧置目镜调焦，或拖动绿色圆点改变入射角 θ₀';
+                    } else {
+                        canvasHint.textContent = '提示：拖动目镜调焦，或拖动绿色圆点改变入射角 θ₀';
+                    }
+                } else if (state.mode === 'microscope') {
+                    canvasHint.textContent = '提示：拖动标本 AB 改物距/高度，或拖动目镜自由调焦';
+                } else {
+                    canvasHint.textContent = tType === 'newton'
+                        ? '同屏对比：上下独立展示牛顿反射式与显微镜（可切换望远镜类型）'
+                        : '同屏对比：中间像 A′B′ 垂直对齐（左侧可切换开普勒 / 伽利略式）';
+                }
+
+                // 望远镜滑块约束与回显
+                teleFo.value = state.tele.fo;
+                const maxFeAllowed = Math.min(120, Math.max(30, state.tele.fo - 20));
+                teleFe.max = maxFeAllowed;
+                state.tele.fe = clamp(state.tele.fe, 30, maxFeAllowed);
+                teleFe.value = state.tele.fe;
+                teleTheta.value = state.tele.theta0Deg;
+                document.getElementById('valTeleFo').textContent = `${state.tele.fo} mm`;
+                document.getElementById('valTeleFe').textContent = tType === 'galileo' ? `−${state.tele.fe} mm` : `${state.tele.fe} mm`;
+                document.getElementById('valTeleTheta').textContent = `${fmt(state.tele.theta0Deg, 1)}°`;
+
+                teleTubeRow.classList.toggle('hidden', state.tele.focusMode !== 'free');
+                if (tType === 'galileo') {
+                    if (state.tele.focusMode === 'afocal') state.tele.d = state.tele.fo - state.tele.fe;
+                    teleD.min = Math.round(Math.max(15, state.tele.fo - state.tele.fe * 1.35));
+                    teleD.max = Math.round(state.tele.fo - state.tele.fe * 0.35);
+                    state.tele.d = clamp(state.tele.d, Number(teleD.min), Number(teleD.max));
+                    document.getElementById('teleTubeHint').textContent = `虚物距 |uₑ| = ${fmt(state.tele.fo - state.tele.d, 1)} mm`;
+                } else {
+                    if (state.tele.focusMode === 'afocal') state.tele.d = state.tele.fo + state.tele.fe;
+                    teleD.min = Math.round(state.tele.fo + state.tele.fe * 0.48);
+                    teleD.max = Math.round(state.tele.fo + state.tele.fe * 1.28);
+                    state.tele.d = clamp(state.tele.d, Number(teleD.min), Number(teleD.max));
+                    document.getElementById('teleTubeHint').textContent = `相对目镜物距 uₑ = ${fmt(state.tele.d - state.tele.fo, 1)} mm`;
+                }
+                teleD.value = state.tele.d;
+                document.getElementById('valTeleD').textContent = `${fmt(state.tele.d, 0)} mm`;
+
+                document.querySelectorAll('[data-tele-focus]').forEach(b => {
+                    b.classList.toggle('active', b.dataset.teleFocus === state.tele.focusMode);
+                });
+
+                // 显微镜滑块回显与范围约束
+                microFo.value = state.micro.fo;
+                microFe.value = state.micro.fe;
+                microH0.value = state.micro.h0;
+                microD.value = state.micro.D;
+
+                const minUo = +(state.micro.fo * 1.15).toFixed(1);
+                const maxUo = +(state.micro.fo * 1.95).toFixed(1);
+                microUo.min = minUo;
+                microUo.max = maxUo;
+                state.micro.uo = clamp(state.micro.uo, minUo, maxUo);
+                microUo.value = state.micro.uo;
+
+                document.getElementById('valMicroFo').textContent = `${state.micro.fo} mm`;
+                document.getElementById('valMicroUo').textContent = `${fmt(state.micro.uo, 1)} mm`;
+                document.getElementById('valMicroFe').textContent = `${state.micro.fe} mm`;
+                document.getElementById('valMicroH0').textContent = `${fmt(state.micro.h0, 1)} mm`;
+                document.getElementById('valMicroD').textContent = `${state.micro.D} mm`;
+
+                const voCur = (state.micro.uo * state.micro.fo) / (state.micro.uo - state.micro.fo);
+                microTubeRow.classList.toggle('hidden', state.micro.focusMode !== 'free');
+                microTubeD.min = Math.round(voCur + state.micro.fe * 0.45);
+                microTubeD.max = Math.round(voCur + state.micro.fe * 1.25);
+                if (state.micro.focusMode !== 'free') {
+                    const ueAuto = state.micro.focusMode === 'afocal'
+                        ? state.micro.fe : (state.micro.D * state.micro.fe) / (state.micro.D + state.micro.fe);
+                    state.micro.d = voCur + ueAuto;
+                } else {
+                    state.micro.d = clamp(state.micro.d, Number(microTubeD.min), Number(microTubeD.max));
+                }
+                microTubeD.value = state.micro.d;
+                document.getElementById('valMicroTubeD').textContent = `${fmt(state.micro.d, 0)} mm`;
+                document.getElementById('microTubeHint').textContent = `目镜物距 uₑ = ${fmt(state.micro.d - voCur, 1)} mm`;
+
+                document.querySelectorAll('[data-micro-focus]').forEach(b => {
+                    b.classList.toggle('active', b.dataset.microFocus === state.micro.focusMode);
+                });
+
+                // 图层开关回显
+                document.getElementById('optRays').checked = state.layers.rays;
+                document.getElementById('optGeometry').checked = state.layers.geometry;
+                document.getElementById('optFocal').checked = state.layers.focal;
+                document.getElementById('optBeam').checked = state.layers.beam;
+                document.getElementById('optEye').checked = state.layers.eye;
+            }
+
+            // 顶部模式切换
+            document.querySelectorAll('#modeTabs .tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.mode = btn.dataset.mode;
+                    syncControlsUI();
+                    render();
+                });
+            });
+
+            // 望远镜类型切换
+            document.querySelectorAll('#teleTypeTabs .tele-type-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const newType = btn.dataset.teleType;
+                    state.tele.type = newType;
+                    if (state.tele.focusMode === 'afocal') {
+                        state.tele.d = newType === 'galileo'
+                            ? state.tele.fo - state.tele.fe
+                            : state.tele.fo + state.tele.fe;
+                    }
+                    syncControlsUI();
+                    render();
+                });
+            });
+
+            // 望远镜调焦模式切换
+            document.querySelectorAll('[data-tele-focus]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.tele.focusMode = btn.dataset.teleFocus;
+                    syncControlsUI();
+                    render();
+                });
+            });
+
+            // 望远镜参数滑块
+            teleFo.addEventListener('input', () => {
+                state.tele.fo = Number(teleFo.value);
+                syncControlsUI();
+                render();
+            });
+            teleFe.addEventListener('input', () => {
+                state.tele.fe = Number(teleFe.value);
+                syncControlsUI();
+                render();
+            });
+            teleTheta.addEventListener('input', () => {
+                state.tele.theta0Deg = Number(teleTheta.value);
+                syncControlsUI();
+                render();
+            });
+            teleD.addEventListener('input', () => {
+                state.tele.focusMode = 'free';
+                state.tele.d = Number(teleD.value);
+                syncControlsUI();
+                render();
+            });
+            btnTeleSnap.addEventListener('click', () => {
+                state.tele.d = state.tele.type === 'galileo'
+                    ? state.tele.fo - state.tele.fe
+                    : state.tele.fo + state.tele.fe;
+                state.tele.focusMode = 'afocal';
+                syncControlsUI();
+                render();
+            });
+
+            // 显微镜观察模式切换
+            document.querySelectorAll('[data-micro-focus]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.micro.focusMode = btn.dataset.microFocus;
+                    syncControlsUI();
+                    render();
+                });
+            });
+
+            // 显微镜参数滑块
+            microFo.addEventListener('input', () => {
+                state.micro.fo = Number(microFo.value);
+                syncControlsUI();
+                render();
+            });
+            microUo.addEventListener('input', () => {
+                state.micro.uo = Number(microUo.value);
+                syncControlsUI();
+                render();
+            });
+            microFe.addEventListener('input', () => {
+                state.micro.fe = Number(microFe.value);
+                syncControlsUI();
+                render();
+            });
+            microH0.addEventListener('input', () => {
+                state.micro.h0 = Number(microH0.value);
+                syncControlsUI();
+                render();
+            });
+            microD.addEventListener('input', () => {
+                state.micro.D = Number(microD.value);
+                syncControlsUI();
+                render();
+            });
+            microTubeD.addEventListener('input', () => {
+                state.micro.focusMode = 'free';
+                state.micro.d = Number(microTubeD.value);
+                syncControlsUI();
+                render();
+            });
+            document.getElementById('btnMicroSnap').addEventListener('click', () => {
+                state.micro.focusMode = 'afocal';
+                syncControlsUI();
+                render();
+            });
+
+            // 图层显示开关
+            const layerBindings = [
+                ['optRays', 'rays'],
+                ['optGeometry', 'geometry'],
+                ['optFocal', 'focal'],
+                ['optBeam', 'beam'],
+                ['optEye', 'eye']
+            ];
+            layerBindings.forEach(([id, key]) => {
+                document.getElementById(id).addEventListener('change', e => {
+                    state.layers[key] = e.target.checked;
+                    render();
+                });
+            });
+
+            // 重置参数按钮
+            document.getElementById('btnResetParams').addEventListener('click', () => {
+                const curMode = state.mode;
+                const curTeleType = state.tele.type;
+                state.tele = JSON.parse(JSON.stringify(DEFAULT_STATE.tele));
+                state.tele.type = curTeleType;
+                state.tele.d = curTeleType === 'galileo'
+                    ? state.tele.fo - state.tele.fe
+                    : state.tele.fo + state.tele.fe;
+                state.micro = JSON.parse(JSON.stringify(DEFAULT_STATE.micro));
+                state.layers = JSON.parse(JSON.stringify(DEFAULT_STATE.layers));
+                state.mode = curMode;
+                syncControlsUI();
+                render();
+            });
+
+            // ------------------------- Canvas 指针与触控拖拽交互 -------------------------
+            function getCanvasPos(ev) {
+                const rect = canvas.getBoundingClientRect();
+                return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
+            }
+
+            function findHitTarget(pos) {
+                for (let i = 0; i < dragTargets.length; i++) {
+                    const t = dragTargets[i];
+                    if (Math.hypot(pos.x - t.x, pos.y - t.y) <= t.r) {
+                        return t;
+                    }
+                }
+                return null;
+            }
+
+            canvas.addEventListener('pointerdown', ev => {
+                const pos = getCanvasPos(ev);
+                const hit = findHitTarget(pos);
+                if (!hit) return;
+                activeDrag = { ...hit };
+                try {
+                    canvas.setPointerCapture(ev.pointerId);
+                } catch (_) {
+                    // 忽略不支持指针捕获的环境
+                }
+                canvas.style.cursor = 'grabbing';
+                ev.preventDefault();
+            });
+
+            canvas.addEventListener('pointermove', ev => {
+                const pos = getCanvasPos(ev);
+                if (!activeDrag) {
+                    const hit = findHitTarget(pos);
+                    if (!hit) {
+                        canvas.style.cursor = 'default';
+                    } else if (hit.type === 'teleEye' || hit.type === 'microEye') {
+                        canvas.style.cursor = 'ew-resize';
+                    } else if (hit.type === 'newtonEye') {
+                        canvas.style.cursor = 'ns-resize';
+                    } else {
+                        canvas.style.cursor = 'grab';
+                    }
+                    return;
+                }
+
+                if (activeDrag.type === 'teleTheta') {
+                    const yPhys = (activeDrag.cy - pos.y) / activeDrag.scaleY;
+                    const slope = yPhys / Math.abs(activeDrag.xHandlePhys);
+                    const deg = Math.round(clamp(radToDeg(Math.atan(Math.max(0.03, slope))), 2, 14) * 2) / 2;
+                    state.tele.theta0Deg = deg;
+                } else if (activeDrag.type === 'newtonTheta') {
+                    const yPhys = (activeDrag.cy - pos.y) / activeDrag.scale;
+                    const slope = yPhys / Math.max(20, activeDrag.xHandlePhys);
+                    const deg = Math.round(clamp(radToDeg(Math.atan(Math.max(0.03, slope))), 2, 14) * 2) / 2;
+                    state.tele.theta0Deg = deg;
+                } else if (activeDrag.type === 'teleEye') {
+                    const dNew = (pos.x - activeDrag.sxObj) / activeDrag.scaleX;
+                    state.tele.focusMode = 'free';
+                    state.tele.d = Math.round(dNew);
+                } else if (activeDrag.type === 'newtonEye') {
+                    const yEyeNew = (activeDrag.originY - pos.y) / activeDrag.scale;
+                    const ueNew = yEyeNew - activeDrag.Lf;
+                    state.tele.focusMode = 'free';
+                    state.tele.d = Math.round(activeDrag.fo + ueNew);
+                } else if (activeDrag.type === 'microObj') {
+                    const uoNew = (activeDrag.sxObj - pos.x) / activeDrag.scaleX;
+                    const h0New = (activeDrag.cy - pos.y) / activeDrag.scaleY;
+                    state.micro.uo = +(Math.round(clamp(uoNew, state.micro.fo * 1.15, state.micro.fo * 1.95) * 2) / 2).toFixed(1);
+                    state.micro.h0 = +(Math.round(clamp(h0New, 2, 9) * 2) / 2).toFixed(1);
+                } else if (activeDrag.type === 'microEye') {
+                    const dNew = (pos.x - activeDrag.sxObj) / activeDrag.scaleX;
+                    state.micro.focusMode = 'free';
+                    state.micro.d = Math.round(dNew);
+                }
+
+                syncControlsUI();
+                render();
+            });
+
+            function endDrag(ev) {
+                if (!activeDrag) return;
+                activeDrag = null;
+                canvas.style.cursor = 'default';
+                if (ev && ev.pointerId !== undefined) {
+                    try {
+                        canvas.releasePointerCapture(ev.pointerId);
+                    } catch (_) {
+                        // 忽略释放异常
+                    }
+                }
+            }
+
+            canvas.addEventListener('pointerup', endDrag);
+            canvas.addEventListener('pointercancel', endDrag);
+
+            // 自适应窗口与容器尺寸变化
+            window.addEventListener('resize', render);
+            if (typeof ResizeObserver !== 'undefined') {
+                const ro = new ResizeObserver(() => render());
+                ro.observe(canvasWrapper);
+            }
+
+            // 页面启动初始化
+            syncControlsUI();
+            render();
+        })();
+    </script>
+</body>
+</html>
